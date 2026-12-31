@@ -85,6 +85,7 @@ const chatAnevWsV473 = require('./lib/chat-anev-ws-v473'); // v4.73 websocket ch
 const kopSuratV487 = require('./lib/kop-surat-v487'); // v4.87 kop semua surat satu sumber
 const urutNomorKlasifikasiV488 = require('./lib/urut-nomor-klasifikasi-v488'); // v4.88 urut per kode klasifikasi
 const daftarKlienV490 = require('./lib/daftar-klien-v490'); // v4.90 label layanan Daftar Klien
+const daftarMenuV492 = require('./lib/daftar-menu-v492'); // v4.92 rumah tiap daftar
 const webPushV483 = require('./lib/web-push-v483'); // v4.83 web push petugas
 // v3.64 — Monalisa Mobile tahap 2 (detail tugas, bukti lapangan
 // berkoordinat + antre offline idempoten, profil klien ringkas,
@@ -15604,6 +15605,30 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const litmasJalan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE (l.status IN ('Masuk','Diproses')
     OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
       AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c; // v1.77 belum upload final = berjalan
+  // v4.91 — kartu Beranda PK sederhana: Pendampingan berjalan
+  // dihitung scope menu Pendampingan yang sama (PK pemilik
+  // pendampingan/caseload), status turunan belum Selesai sama
+  // filter Berjalan menu Pendampingan (hasil/laporan final).
+  pastikanTabelLaporanPendampinganV468();
+  const scPdp491 = pendampinganScopeWhere(req.user);
+  const pendampinganBerjalan = q(`SELECT COUNT(*) c FROM pendampingan pd
+    JOIN klien k ON pd.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+    WHERE ${scPdp491.where}
+      AND pd.status<>'Selesai'
+      AND (pd.hasil IS NULL OR TRIM(pd.hasil)='')
+      AND NOT EXISTS (SELECT 1 FROM laporan_pendampingan_v468 lp491
+        WHERE lp491.status='FINAL'
+          AND ((pd.kedudukan_id IS NOT NULL
+              AND lp491.kedudukan_id IN (CAST(pd.kedudukan_id AS TEXT), CAST(pd.kedudukan_id AS TEXT)||'.0'))
+            OR (pd.kedudukan_id IS NULL
+              AND lp491.klien_id IN (CAST(pd.klien_id AS TEXT), CAST(pd.klien_id AS TEXT)||'.0'))))
+      AND NOT EXISTS (SELECT 1 FROM dokumen d491
+        WHERE d491.jenis='${JENIS_LAPORAN_PENDAMPINGAN_V468}'
+          AND ((pd.kedudukan_id IS NOT NULL
+              AND d491.kedudukan_id IN (CAST(pd.kedudukan_id AS TEXT), CAST(pd.kedudukan_id AS TEXT)||'.0'))
+            OR (pd.kedudukan_id IS NULL
+              AND d491.klien_id IN (CAST(pd.klien_id AS TEXT), CAST(pd.klien_id AS TEXT)||'.0'))))`,
+    scPdp491.params).c;
   const litmasTenggat = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.kategori AS kategori FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline <= date('now','+7 days') AND l.arsip_pada IS NULL AND ${s.where} ORDER BY l.deadline`).all(...s.params) // v2.13: LIMIT 10 lama dilepas — Beranda memaginasi 10/halaman, badge = total sebenarnya; WHERE/urutan/scope peran tidak berubah
     .map(l => ({ ...l, sisa_hari_kerja: sisaHariKerja(l.deadline), ...pkInfoJadwalV456(l.pk_id || (db.prepare('SELECT pk_id FROM klien WHERE id=?').get(l.klien_id) || {}).pk_id) })); // v4.56 PK Litmas
   // v1.25 §3.4 — Jadwal hari ini = baris manual hari ini + baris turunan
@@ -15800,7 +15825,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
       litmas_saja: ringkasKat.litmas_saja,
     };
   }
-  res.json({ totalKlien, klienBerjalan, klienArsipBerakhir, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienLitmasSaja, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, litmasTenggat, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, perbaikanTotal, perbaikanArsipBerakhir, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
+  res.json({ totalKlien, klienBerjalan, klienArsipBerakhir, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienLitmasSaja, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, pendampinganBerjalan, litmasTenggat, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, perbaikanTotal, perbaikanArsipBerakhir, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
 });
 
 // ---------- Referensi (Master Data) ----------
@@ -16396,7 +16421,17 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // v4.90 — filter Layanan (bukan Program): kelompok layanan
   // yang sedang berjalan, satu klien tetap satu baris walau
   // layanannya lebih dari satu.
-  const layanan490 = String(req.query.layanan || '');
+  // v4.92 — konteks menu Daftar Klien (?daftar=1) hanya
+  // klien Aktif Bimbingan dan Berakhir. Pemanggil lain
+  // (picker Registrasi, pencarian episode baru, cek nama
+  // lama) tanpa konteks ini perilakunya tidak berubah.
+  const daftarMenu492 = req.query.daftar === '1';
+  let layanan490 = String(req.query.layanan || '');
+  if (daftarMenu492 && !['pembimbingan', 'kerja_sosial',
+    'after_care', 'latihan_kerja'].includes(layanan490)) {
+    // Litmas/Pendampingan/Pengawasan rumahnya menu sendiri.
+    layanan490 = '';
+  }
   if (layanan490 === 'litmas_reintegrasi') {
     where += ` AND (EXISTS (SELECT 1 FROM litmas l490 WHERE l490.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0') AND l490.arsip_pada IS NULL AND l490.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)}))
       OR EXISTS (SELECT 1 FROM kedudukan_hukum kh490 WHERE ${klienMatchSQL('kh490', 'k')} AND kh490.arsip_pada IS NULL AND kh490.jenis LIKE 'Litmas%' AND kh490.program IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})))`;
@@ -16444,7 +16479,29 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // (cache v1.43) supaya angka antarlayar satu sumber dan daftar
   // tidak menilai ulang predikat turunan per baris.
   const idArsipScope = () => barisPartisiKlien(s).filter(r => r.berakhir).map(r => r.id);
-  if (konteksTerdaftar) { where += ` AND ${klienAktifSQL('k')}`; }
+  if (daftarMenu492) {
+    // v4.92 — menu Daftar Klien: Aktif Bimbingan dan
+    // Berakhir saja, termasuk saat mencari nama/nomor.
+    // Belum Aktif/Litmas Saja tampil di menu Litmas atau
+    // Pendampingan sesuai layanannya.
+    const mode492 = daftarMenuV492.keaktifanDaftarKlienV492(
+      req.query.arsip === '1' ? 'arsip' : req.query.keaktifan);
+    if (mode492 === 'aktif') {
+      where += ` AND ${klienAktifSQL('k')}`;
+    } else {
+      const ids = idArsipScope();
+      if (mode492 === 'berakhir') {
+        if (ids.length) { where += ` AND k.id IN (${ids.map(() => '?').join(',')})`; params.push(...ids); }
+        else where += ' AND 1=0';
+      } else if (ids.length) {
+        where += ` AND (${klienAktifSQL('k')} OR k.id IN (${ids.map(() => '?').join(',')}))`;
+        params.push(...ids);
+      } else {
+        where += ` AND ${klienAktifSQL('k')}`;
+      }
+    }
+  }
+  else if (konteksTerdaftar) { where += ` AND ${klienAktifSQL('k')}`; }
   else if (req.query.keaktifan === 'aktif') { where += ` AND ${klienAktifSQL('k')}`; }
   else if (req.query.keaktifan === 'berakhir' || req.query.keaktifan === 'arsip' || req.query.arsip === '1') {
     const ids = idArsipScope();
@@ -16490,7 +16547,12 @@ app.get('/api/klien', requireAuth, (req, res) => {
         OR (r.kedudukan_id IS NULL AND EXISTS (SELECT 1 FROM tugas_pk t159
               WHERE t159.klien_id=k.id AND t159.created_at > r.created_at
                 AND (t159.kedudukan_id IS NOT NULL OR t159.litmas_id IS NOT NULL))))))`;
-  if (konteksTerdaftar) {
+  if (daftarMenu492) {
+    // v4.92 — klien Aktif/Berakhir tetap di Daftar Klien
+    // walau episode Litmas/Pendampingan barunya sedang
+    // di antrean Registrasi; episode barunya sendiri
+    // tampil di menu layanannya.
+  } else if (konteksTerdaftar) {
     // Klien Aktif Bimbingan tetap tampil di picker konteks ini walau
     // ada registrasi episode lain yang masih berjalan (mis. Litmas
     // perkara baru) — yang disaring hanya keaktifannya.
@@ -17661,7 +17723,16 @@ app.get('/api/klien/saran-nama', requireAuth, (req, res) => {
   // v1.58 — saran picker konteks terdaftar_pembimbingan disaring
   // server sama seperti /api/klien: hanya Aktif Bimbingan.
   const konteksTerdaftar = req.query.konteks === 'terdaftar_pembimbingan';
-  const semua = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.kategori, k.pk_id FROM klien k WHERE ${s.where}${konteksTerdaftar ? ` AND ${klienAktifSQL('k')}` : ''}`).all(...s.params);
+  let semua = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.kategori, k.pk_id FROM klien k WHERE ${s.where}${konteksTerdaftar ? ` AND ${klienAktifSQL('k')}` : ''}`).all(...s.params);
+  if (req.query.daftar === '1') {
+    // v4.92 — saran nama menu Daftar Klien sama himpunannya:
+    // Aktif Bimbingan dan Berakhir saja.
+    const keak492 = keaktifanMassal(semua.map(k => k.id));
+    const modeSaran492 = daftarMenuV492.keaktifanDaftarKlienV492(
+      req.query.keaktifan);
+    semua = semua.filter(k => (keak492.get(idKan(k.id)) || {})
+      .keaktifan === modeSaran492);
+  }
   const fuse = new Fuse(semua, { keys: [{ name: 'nama', weight: 0.7 }, { name: 'no_registrasi', weight: 0.15 }, { name: 'no_register_lama', weight: 0.15 }], threshold: 0.4, ignoreLocation: true, minMatchCharLength: 2, includeScore: true });
   const terpilih = fuse.search(q, { limit: 5 });
   const keakSaran = keaktifanMassal(terpilih.map(r => r.item.id)); // v1.93 label arsip di saran/picker
@@ -21502,8 +21573,7 @@ app.get('/api/pendampingan', requireAuth, requireMatrix('pendampingan', 'lihat',
   const sc = pendampinganScopeWhere(req.user);
   let where = sc.where; const params = [...sc.params];
   if (req.query.jenis) { where += ' AND pd.jenis = ?'; params.push(req.query.jenis); }
-  if (req.query.status) {
-    const selesaiSQL = `(pd.status='Selesai'
+  const selesaiSQL = `(pd.status='Selesai'
       OR (pd.hasil IS NOT NULL AND TRIM(pd.hasil) <> '')
       OR EXISTS (SELECT 1 FROM laporan_pendampingan_v468 lp468
         WHERE lp468.status='FINAL'
@@ -21517,6 +21587,7 @@ app.get('/api/pendampingan', requireAuth, requireMatrix('pendampingan', 'lihat',
               AND d468.kedudukan_id IN (CAST(pd.kedudukan_id AS TEXT), CAST(pd.kedudukan_id AS TEXT)||'.0'))
             OR (pd.kedudukan_id IS NULL
               AND d468.klien_id IN (CAST(pd.klien_id AS TEXT), CAST(pd.klien_id AS TEXT)||'.0')))))`;
+  if (req.query.status) {
     where += req.query.status === 'Selesai'
       ? ` AND ${selesaiSQL}` : ` AND NOT ${selesaiSQL}`;
   }
@@ -21530,8 +21601,28 @@ app.get('/api/pendampingan', requireAuth, requireMatrix('pendampingan', 'lihat',
   const q = String(req.query.q || '').trim();
   if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ? OR pd.no_register LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); }
   const dari = `FROM pendampingan pd JOIN klien k ON pd.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0') LEFT JOIN users u ON u.id = CAST(pd.pk_id AS INTEGER) WHERE ${where}`;
+  const sql = `SELECT pd.*, k.nama AS klien_nama, k.kategori AS klien_kategori, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama, CASE WHEN ${selesaiSQL} THEN 1 ELSE 0 END AS selesai_turunan ${dari} ORDER BY COALESCE(NULLIF(pd.tgl_pendampingan,''), pd.tgl_registrasi) DESC, pd.id DESC`;
+  if (req.query.per_klien === '1') {
+    // v4.92 — menu Pendampingan adalah daftar klien
+    // pendampingan: satu klien satu baris, wakilnya
+    // episode terakhir yang cocok filter, jumlah episode
+    // dan yang masih berjalan ikut ditampilkan.
+    const grup = daftarMenuV492.kelompokPerKlienV492(
+      db.prepare(sql).all(...params), r => !r.selesai_turunan);
+    const totalKlien = grup.length;
+    const { limit, offset } = (req.query.page == null
+      && req.query.limit == null)
+      ? { limit: totalKlien, offset: 0 } : pageParams(req);
+    const rows = grup.slice(offset, offset + limit).map(g => ({
+      ...pendampinganViewV468(g.wakil),
+      jenis_label: labelJenisPendampingan(g.wakil.jenis),
+      jumlah_pendampingan: g.jumlah,
+      jumlah_berjalan: g.jumlah_berjalan,
+      status_ringkas: g.jumlah_berjalan ? 'Berjalan' : 'Selesai',
+    }));
+    return res.json(pagedResult(req, rows, totalKlien));
+  }
   const total = db.prepare(`SELECT COUNT(*) c ${dari}`).get(...params).c;
-  const sql = `SELECT pd.*, k.nama AS klien_nama, k.kategori AS klien_kategori, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama ${dari} ORDER BY COALESCE(NULLIF(pd.tgl_pendampingan,''), pd.tgl_registrasi) DESC, pd.id DESC`;
   let rows;
   if (req.query.page == null && req.query.limit == null) rows = db.prepare(sql).all(...params);
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
@@ -38895,8 +38986,28 @@ app.get('/api/pengawasan', requireAuth, (req, res) => {
   if (req.query.klien_id) { where += ' AND p.klien_id = ?'; params.push(req.query.klien_id); }
   if (req.query.jenis_pengawasan) { where += ' AND p.jenis_pengawasan = ?'; params.push(req.query.jenis_pengawasan); }
   if (req.query.status) { where += ' AND p.status = ?'; params.push(req.query.status); }
-  const sql = `SELECT p.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama
+  const q492 = String(req.query.q || '').trim();
+  if (q492) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ? OR p.judul LIKE ?)'; params.push(`%${q492}%`, `%${q492}%`, `%${q492}%`, `%${q492}%`); }
+  const sql = `SELECT p.*, k.nama AS klien_nama, k.kategori AS klien_kategori, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama
     FROM pengawasan p JOIN klien k ON k.id=p.klien_id LEFT JOIN users u ON u.id=p.pk_id WHERE ${where} ORDER BY p.id DESC`;
+  if (req.query.per_klien === '1') {
+    // v4.92 — menu Pengawasan adalah daftar klien yang
+    // dilakukan pengawasan: satu klien satu baris, wakilnya
+    // pengawasan terakhir yang cocok filter.
+    const grup = daftarMenuV492.kelompokPerKlienV492(
+      db.prepare(sql).all(...params), r => r.status !== 'Selesai');
+    const totalKlien = grup.length;
+    const { limit, offset } = (req.query.page == null
+      && req.query.limit == null)
+      ? { limit: totalKlien, offset: 0 } : pageParams(req);
+    const rows = grup.slice(offset, offset + limit).map(g => ({
+      ...g.wakil,
+      jumlah_pengawasan: g.jumlah,
+      jumlah_berjalan: g.jumlah_berjalan,
+      status_ringkas: g.jumlah_berjalan ? 'Aktif' : 'Selesai',
+    }));
+    return res.json(pagedResult(req, rows, totalKlien));
+  }
   const total = db.prepare(`SELECT COUNT(*) c FROM pengawasan p JOIN klien k ON k.id=p.klien_id WHERE ${where}`).get(...params).c;
   let rows;
   if (req.query.page == null && req.query.limit == null) rows = db.prepare(sql).all(...params);

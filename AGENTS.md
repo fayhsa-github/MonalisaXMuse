@@ -493,6 +493,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Kartu Beranda PK sederhana (v4.91, Fayhsa 31 Des 2026
+  11:52 WIB): Beranda PK tiga kartu saja Litmas berjalan
+  (sub mendekati tenggat/belum Srikandi), Pendampingan
+  berjalan (Kepolisian/Kejaksaan/Pengadilan), Klien Aktif
+  Bimbingan (sub jadwal hari ini + berakhir 30 hari);
+  klik membuka menu/filter terkait. Kartu klien berjalan
+  ramai arsip/residivis hanya non-PK. Dashboard server
+  `pendampinganBerjalan` scope + status turunan persis
+  menu Pendampingan. Test tools/test-v491.mjs.
 - Download Catatan Hasil Bimbingan + nama fungsi unik
   (v4.72, Fayhsa 30 Des 2026 19:10 WIB): sebab "Klien
   tidak ditemukan" nama fungsi cetakCatatanBimbingan

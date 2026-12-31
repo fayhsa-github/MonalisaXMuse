@@ -23,7 +23,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.90', app.includes("APP_VERSION = 'v4.90'"));
+cek('APP_VERSION v4.90', app.includes("APP_VERSION = 'v4.92'"));
 const { labelLayananDaftarV490 } = require('../lib/daftar-klien-v490.js');
 const hariIni = '2026-12-31';
 cek('belum aktif: Pendampingan + Litmas Reintegrasi PB satu baris label',
@@ -59,10 +59,10 @@ cek('berakhir tanpa tanggal berakhir: label riwayat di arsip saja',
       status: 'Aktif', tgl_akhir: null }],
     jenisProgram: 'PB', hariIni })[0] === 'Pembimbingan PB');
   // gerbang tidak-berjalan dibuktikan sandbox di bawah
-cek('web kolom+filter Layanan, bukan Program',
+cek('web kolom Layanan, bukan Program; v4.92 filter layanan menu lain dihapus',
   app.includes('<th>Layanan</th>')
-  && app.includes('Semua layanan')
-  && app.includes("qs.set('layanan'")
+  && app.includes("daftar: '1'")
+  && !app.includes("klienFilterChange('layanan'")
   && !app.includes('Semua program'));
 cek('web tab jadwal interaksi hanya Aktif Bimbingan',
   app.includes("k.keaktifan === 'aktif' ? `<button class=\"primary sm\" onclick=\"openJadwalModal")
