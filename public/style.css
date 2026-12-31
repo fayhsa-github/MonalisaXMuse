@@ -5983,3 +5983,34 @@ html[data-tema="gelap"]{--fokus:#E7C65A;--garis-input:#94A3B8}
 #appView .modal-tabs button,.modal .modal-tabs button{
   min-height:var(--sentuh)}
 @media print{#appView button,.modal button{min-height:0}}
+
+/* v5.34 — sapu tampilan semua halaman (Fayhsa 31 Des 2026
+   18:58 WIB): teks keterangan dipangkas di app.js; padding
+   dan jarak antar objek diselaraskan kelipatan 4px satu
+   token. Blok akhir menang atas aturan lama; cetak A4 dan
+   login tidak disentuh. */
+:root{
+  --pad-kartu:20px; --pad-modal:20px; --jarak-objek:12px;
+  --jarak-bagian:16px; --jarak-baris:8px;
+}
+#appView .card{padding:var(--pad-kartu);margin-bottom:var(--jarak-objek)}
+#appView .card-head{gap:var(--jarak-objek);margin-bottom:var(--jarak-baris)}
+#appView .grid,#appView .grid-2,#appView .grid-3{gap:var(--jarak-objek)}
+#appView .toolbar{gap:var(--jarak-baris);margin-bottom:var(--jarak-objek)}
+#appView .section-label{margin:var(--jarak-bagian) 0 var(--jarak-baris)}
+#appView .hint{margin-top:4px;line-height:1.45;max-width:72ch}
+#appView .empty{padding:32px var(--pad-kartu)}
+#appView .pager{gap:var(--jarak-baris);margin-top:var(--jarak-objek);
+  padding:var(--jarak-baris) var(--jarak-objek)}
+#appView .table-wrap{border-radius:var(--radius-kartu)}
+.modal-head{padding:var(--pad-modal) var(--pad-modal) var(--jarak-baris)}
+.modal-body{padding:var(--jarak-baris) var(--pad-modal) var(--pad-modal)}
+.modal-foot{gap:var(--jarak-baris);
+  padding:var(--jarak-objek) var(--pad-modal) var(--pad-modal)}
+.modal .hint{margin-top:4px;line-height:1.45;max-width:72ch}
+@media (max-width:640px){
+  #appView .card{padding:16px}
+  .modal-head,.modal-body,.modal-foot{
+    padding-left:16px;padding-right:16px}
+}
+@media print{#appView .card{padding:0;margin-bottom:0}}

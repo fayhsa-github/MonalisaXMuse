@@ -286,6 +286,10 @@ tidak disalin.
   teks pengguna; pengecualian nomor versi aplikasi.
 - Mengklaim selesai sebelum cek perangkat Fayhsa.
 
+- **Sapu semua halaman (v5.34):** keterangan layar
+  maks satu kalimat pendek; padding kartu/modal dan
+  jarak objek token `--pad-*`/`--jarak-*` kelipatan
+  4px, HP 16px; dokumen cetak tidak dipangkas.
 - **Paket D (v5.31):** token akhir `--sentuh:44px`,
   `--fokus`, `--garis-input`, radius; hex/inline baru
   dilarang; fokus + garis input kontras non-teks

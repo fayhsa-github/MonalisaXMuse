@@ -493,6 +493,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Sapu tampilan semua halaman (v5.34, Fayhsa
+  31 Des 2026 18:58 WIB): keterangan layar panjang
+  dipangkas maks satu kalimat pendek (50 teks >140
+  karakter jadi <=120, dokumen cetak tidak disentuh);
+  padding kartu/modal dan jarak antar objek satu
+  token kelipatan 4px blok akhir style.css
+  (--pad-kartu/--pad-modal/--jarak-objek/bagian/baris),
+  HP padding 16px, cetak/login tidak disentuh.
+  Test tools/test-v534.mjs.
 - Paket A fondasi aman tahap 1 (v5.33, Fayhsa
   31 Des 2026 18:35 WIB): login web rate-limit sama
   Mobile (10 gagal/IP+identitas/15 menit lalu 429,
