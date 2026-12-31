@@ -493,6 +493,10 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Komentar kode jangan ditulis di dalam template HTML
+  (v4.94, Fayhsa 31 Des 2026 12:34 WIB): teksnya jadi isi
+  halaman dan tampil berulang per baris tabel. Komentar
+  selalu di luar template literal. Test tools/test-v494.mjs.
 - Kartu Beranda PK sederhana (v4.91, Fayhsa 31 Des 2026
   11:52 WIB): Beranda PK tiga kartu saja Litmas berjalan
   (sub mendekati tenggat/belum Srikandi), Pendampingan

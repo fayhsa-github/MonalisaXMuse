@@ -13,7 +13,7 @@ const css = readFileSync('public/style.css', 'utf8');
 const index = readFileSync('public/index.html', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.93'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.94'"));
 const toastFn = app.slice(app.indexOf('function toast(msg'), app.indexOf('/* ---------- v3.96'));
 cek('judul Tersimpan + Gagal menyimpan + Perhatian + Informasi',
   toastFn.includes("? 'Gagal menyimpan'") && toastFn.includes("'Tersimpan'")

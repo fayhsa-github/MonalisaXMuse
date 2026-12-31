@@ -6,7 +6,7 @@ const css = readFileSync('public/style.css', 'utf8');
 let lulus = 0, gagal = 0;
 const cek = (n, ok) => { ok ? lulus++ : gagal++; console.log((ok ? '✓ ' : '✗ ') + n); };
 
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.93'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.94'"));
 cek('ikon kipas SVG currentColor, bukan emoji mentah',
   app.includes('function fanIkonSVGV415')
   && app.includes('stroke="currentColor"')

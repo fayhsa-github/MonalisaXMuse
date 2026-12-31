@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.93';
+const APP_VERSION = 'v4.94';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6294,10 +6294,11 @@ function renderKlienTable(totalPages) {
   if (!list.length) { el.innerHTML = emptyState('🔍', 'Tidak ada klien yang cocok di filter ini', 'Daftar Klien hanya Aktif Bimbingan dan Berakhir — coba filter Berakhir untuk riwayat. Klien yang masih Litmas ada di menu Litmas; yang didampingi di menu Pendampingan; yang diawasi di menu Pengawasan.'); return; }
   // v1.9 — saat filter "PK kosong" aktif, tampilkan tombol Penunjukan PK per baris.
   const bisaTetapkanPK = KLIEN_FILTER.pk_kosong && bisaBagianRegistrasi(); // v1.47 penunjukan PK hanya Bagian Registrasi
+  // v4.90 satu klien satu baris, label layanan; v4.94 komentar ini di luar template HTML (dulu bocor tampil berulang per baris).
   el.innerHTML = `${KLIEN_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="meta-penanda info">Dewasa ${KLIEN_PERKAT.Dewasa || 0}</span> • <span class="meta-penanda violet">Anak ${KLIEN_PERKAT.Anak || 0}</span> <span class="muted">dari ${KLIEN_TOTAL} klien hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Layanan</th><th>PK</th><th>Risiko</th><th>Keaktifan</th><th class="actions">Aksi</th></tr></thead><tbody>
   ${list.map(k => `<tr>
     <td><div class="cell-name">${avatarKlienHTML(k, 'sm')}<div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${residivisGandaBadge(k)} ${isContoh(k) ? '<span class="meta-penanda violet">CONTOH</span>' : ''}<span>${esc(noRegTampil(k))}${k.no_hp ? ' • HP ' + esc(k.no_hp) : ''}</span></div></div></td>
-    <td>${kategoriBadge(k.kategori)}</td><td>${(k.layanan_daftar && k.layanan_daftar.length ? k.layanan_daftar : [programLabel(k.jenis_program)]).map(l => `<span class="badge info" style="margin:0 4px 4px 0">${esc(l)}</span>`).join('')}</td> // v4.90 satu baris, label layanan<td>${esc(k.pk_nama || '-')}</td>
+    <td>${kategoriBadge(k.kategori)}</td><td>${(k.layanan_daftar && k.layanan_daftar.length ? k.layanan_daftar : [programLabel(k.jenis_program)]).map(l => `<span class="badge info" style="margin:0 4px 4px 0">${esc(l)}</span>`).join('')}</td><td>${esc(k.pk_nama || '-')}</td>
     <td>${risikoBadge(k.asesmen_risiko)}</td><td>${keaktifanBadge(k)}</td>
     <td class="actions">${bisaTetapkanPK ? `<button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button> ` : ''}<button class="ghost sm" onclick="show('profil',${k.id})">Profil Klien 360 →</button></td></tr>`).join('')}
   </tbody></table></div>${pagerHTML(KLIEN_TOTAL, KLIEN_PAGE, totalPages || 1, KLIEN_LIMIT, 'klien')}`;

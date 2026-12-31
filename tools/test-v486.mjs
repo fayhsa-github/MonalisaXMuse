@@ -17,7 +17,7 @@ const tidur = ms => new Promise(r => setTimeout(r, ms));
 const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const server = readFileSync('server.js', 'utf8');
-cek('APP_VERSION v4.86', app.includes("APP_VERSION = 'v4.93'"));
+cek('APP_VERSION v4.86', app.includes("APP_VERSION = 'v4.94'"));
 cek('lantai menu PK web pejabat+operator, PK utama tetap',
   app.includes("const MENU_PK_V486 = ['tugas-saya', 'klien-bimbingan', 'asesmen-manual', 'anev']")
   && app.includes('menuTersembunyiAuditV486(k)')

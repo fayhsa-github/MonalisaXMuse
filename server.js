@@ -5079,10 +5079,11 @@ function pastikanAntreanNomorSuratKeluarV414(litmasId) {
 }
 function sidangDiputuskanLitmasV414(litmasId) {
   try {
-    return !!db.prepare(`SELECT 1 AS ada FROM sidang_klien
+    const sk = db.prepare(`SELECT keputusan FROM sidang_klien
       WHERE litmas_id IN (?, ?||'.0')
-      AND keputusan IN ('Disetujui','Ditolak','Perlu Perbaikan')
-      LIMIT 1`).get(sid(litmasId), sid(litmasId));
+      ORDER BY id DESC LIMIT 1`).get(sid(litmasId), sid(litmasId));
+    return !!sk && ['Disetujui','Ditolak','Perlu Perbaikan']
+      .includes(sk.keputusan);
   } catch (e) { return false; }
 }
 function laporanFinalTeruploadV177(litmasId) {
@@ -34865,16 +34866,19 @@ app.get('/api/surat-keluar', requireAuth, gerbangBukuSuratKeluar('lihat'), (req,
     LEFT JOIN litmas l ON l.id=p.litmas_id
     LEFT JOIN klien k ON k.id IN (CAST(l.klien_id AS TEXT), CAST(l.klien_id AS TEXT)||'.0')
     WHERE p.status='MENUNGGU' ORDER BY p.id`).all();
+  const antreanSiap = antrean;
   res.json({ tahun, jenis: daftarJenisSuratV237('KELUAR', false),
     rows: rows.map(barisBukuKeluarV237),
-    antrean: antrean.map(p => ({ id: p.id, litmas_id: p.litmas_id, tugas_id: p.tugas_id,
+    antrean: antreanSiap.map(p => ({ id: p.id, litmas_id: p.litmas_id, tugas_id: p.tugas_id,
       pk_id: p.pk_id, pk_nama: p.pk_nama, klien_nama: p.klien_nama,
       litmas_no: p.litmas_no, jenis_litmas: p.jenis_litmas, diminta_pada: p.diminta_pada })) });
 });
 app.get('/api/surat-keluar/badge', requireAuth, (req, res) => {
   if (!bolehBukuSuratKeluar(req.user, 'lihat')) return res.json({ menunggu: 0 });
-  const c = db.prepare("SELECT COUNT(*) c FROM permintaan_nomor_surat WHERE status='MENUNGGU'").get().c;
-  res.json({ menunggu: c });
+  const menunggu = db.prepare(
+    "SELECT COUNT(*) AS c FROM permintaan_nomor_surat WHERE status='MENUNGGU'")
+    .get().c;
+  res.json({ menunggu });
 });
 app.post('/api/surat-keluar', requireAuth, gerbangBukuSuratKeluar('buat'), (req, res) => {
   const b = req.body || {};
@@ -36123,7 +36127,7 @@ app.get('/api/notifikasi', requireAuth, (req, res) => {
     belum_dibaca: rows.filter(r => !r.dibaca_pada).length });
 });
 app.get('/api/notifikasi/badge', requireAuth, (req, res) => {
-  const c = db.prepare(`SELECT COUNT(*) c FROM notifikasi_sistem
+  const c = db.prepare(`SELECT COUNT(*) AS c FROM notifikasi_sistem
     WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL`)
     .get(sid(req.user.id), sid(req.user.id)).c;
   res.json({ belum_dibaca: c });

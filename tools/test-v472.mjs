@@ -16,7 +16,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.72', app.includes("APP_VERSION = 'v4.93'"));
+cek('APP_VERSION v4.72', app.includes("APP_VERSION = 'v4.94'"));
 const namaFungsi = (src) => [...src.matchAll(/^(?:async )?function ([A-Za-z0-9_$]+)/gm)]
   .map((m) => m[1]);
 const dobel = (src) => { const n = namaFungsi(src);
