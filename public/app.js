@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.27';
+const APP_VERSION = 'v5.29';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8986,9 +8986,16 @@ function keperluanSprintOptionsHTML(daftar) {
 }
 function keperluanSprintHint(t) {
   if (!t || !(t.keperluan_sprint || []).length) return '';
-  if (t.limpah) return 'Litmas limpahan dari Bapas lain: satu Surat Perintah Kunjungan Penjamin saja.';
-  if (t.limpah_ambigu) return 'Asal usulan belum jelas limpahan atau bukan — periksa surat usulannya, lalu pilih keperluan yang benar sebelum terbit.';
-  return 'Litmas bukan limpahan: dua Surat Perintah terpisah, Kunjungan Klien dan Kunjungan Penjamin, masing-masing nomor dan tanggal pelaksanaan sendiri. Terbitkan satu per satu.';
+  const anak = /anak/i.test(String(t.kategori || ''));
+  if (t.limpah) return anak
+    ? 'Litmas limpahan Anak: satu Surat Perintah Kunjungan Orang Tua saja.'
+    : 'Litmas limpahan dari Bapas lain: satu Surat Perintah Kunjungan Penjamin saja.';
+  if (t.limpah_ambigu) return 'Asal usulan belum jelas limpahan atau bukan — periksa surat usulannya, lalu pilih keperluan yang benar sebelum Generate PDF.';
+  // v5.29 — nomor urut tersimpan per keperluan, langsung
+  // ada saat Generate PDF, PDF sama tidak ambil nomor baru.
+  return anak
+    ? 'Anak: tiga Surat Perintah terpisah — Kunjungan Kepolisian, Kunjungan Orang Tua, Kunjungan Korban — masing-masing nomor urut tersimpan sendiri. Generate PDF keperluan itu, nomornya langsung ada dan tetap berurut.'
+    : 'Dewasa: dua Surat Perintah terpisah — Kunjungan Penjamin dan Kunjungan Klien (Lapas/Rutan) — masing-masing nomor urut tersimpan sendiri. Generate PDF keperluan itu, nomornya langsung ada dan tetap berurut.';
 }
 // v4.03 — ringkasan otomatis registrasi (baca-saja).
 function persuratanRingkasanOtomatis(t, kep) {
@@ -9095,18 +9102,11 @@ async function renderSuratPerintah(v) {
         <p class="muted small" id="spUrutHint" style="margin:4px 0 0">${esc(persuratanHintUrutAwalV488(d.jenis))}</p>
         <p class="muted small" id="spJenisHint" style="margin:4px 0 0">${(d.jenis || []).filter(j => j.aktif).length ? (d.jenis || []).filter(j => j.aktif).length + ' klasifikasi tersedia; ketik untuk mencari.' : 'Klasifikasi belum tersedia; hubungi Admin TU.'}</p></div>
       <div><label>Tanggal Surat</label><input id="spTanggal" type="date" value="${hariIniLokalISO()}"></div>
-      ${ME && ME.peran === 'PK' ? `<div id="spBlokTugas"><label>Tugas yang Ditugaskan kepada Anda (selain pembimbingan klien)</label>
-        <select id="spTugas" onchange="persuratanTugasSprintBerubah()"><option value="">— Pilih tugas yang ditugaskan kepada Anda —</option>
-        ${(d.tugas_sprint || []).length
-          ? d.tugas_sprint.map(t => `<option value="${t.tugas_id}"${t.sprint_dari_tugas_terbit ? ' disabled' : ''}>${esc(t.layanan_label || t.jenis_tugas || 'Tugas')} • ${esc(t.klien_nama || 'Klien')}${t.kategori ? ' (' + esc(t.kategori) + ')' : ''}${t.sprint_dari_tugas_terbit ? ' — sudah dibuat dari tugas, tidak dibuat lagi di menu ini' : ''}</option>`).join('')
-          : '<option value="" disabled>Tidak ada tugas Litmas/Pendampingan/Pengawasan/Limpah/Anak yang berjalan</option>'}
-        </select>
-        <p class="muted small" style="margin:4px 0 0">Memilih tugas mengisi isi Surat Perintah otomatis dari registrasi, dokumen PDF-nya dibuat langsung. Tugas pembimbingan klien tidak memakai Surat Perintah ber-PDF ini. Tidak ada tugas? Pakai cara Ambil Nomor Saja di bawah — tercatat di buku tanpa PDF.</p>
-        </div>` : ''}
     </div>
-    <div id="spBlokPerihal" style="margin-top:10px${ME && ME.peran === 'PK' ? ';display:none' : ''}"><label>Perihal <span class="req">*</span></label>
+    ${ME && ME.peran === 'PK' ? '<p class="muted small" style="margin:10px 0 0">Surat Perintah tugas tidak diambil manual di menu ini — dari Tugas Saya pilih keperluan lalu Generate PDF, nomor urutnya langsung tersimpan untuk keperluan itu. Menu ini hanya Ambil Nomor Saja tanpa tugas.</p>' : ''}
+    <div id="spBlokPerihal" style="margin-top:10px"><label>Perihal <span class="req">*</span></label>
       <input id="spPerihal" placeholder="Contoh: Surat Perintah Pelaksanaan Penelitian Kemasyarakatan"></div>
-    ${ME && ME.peran !== 'PK' ? `
+    ${`
     <p class="muted small" style="margin:10px 0 0">Ambil nomor saja: nomor tercatat di Buku Register Surat Perintah tanpa dokumen PDF. Perihal, deskripsi, tanggal pelaksanaan, dan tempat wajib diisi; nomor berurutan tanpa terlewat dan nomor batal tetap tercatat tidak digunakan kembali.</p>
     <div style="margin-top:10px"><label>Deskripsi Kegiatan <span class="req">*</span></label>
       <textarea id="spDeskripsi" rows="3" placeholder="Contoh: Menghadiri rapat koordinasi… / melaksanakan tugas…"></textarea></div>
@@ -9114,33 +9114,10 @@ async function renderSuratPerintah(v) {
       <div><label>Tanggal Pelaksanaan <span class="req">*</span></label><input id="spTglPelaksanaan" type="date" value="${hariIniLokalISO()}"></div>
       <div><label>Tempat Pelaksanaan <span class="req">*</span></label><input id="spTempat" placeholder="Contoh: Ruang rapat, instansi tujuan…"></div>
       <div><label>Atas Nama / Unit yang Meminta</label><input id="spUnitPeminta" placeholder="Contoh: Sub Bagian Tata Usaha"></div>
-    </div>` : `
-    <div style="margin-top:10px"><label>Cara Pengambilan</label>
-      <select id="spCara" onchange="persuratanCaraBerubah()">
-        <option value="SPRINT">Dari tugas yang ditugaskan — Surat Perintah ber-PDF</option>
-        <option value="NOMOR_SAJA">Ambil Nomor Saja — tanpa tugas, tercatat di buku, tanpa PDF</option>
-      </select>
-      <p class="muted small" style="margin:4px 0 0">Tidak ada tugas yang ditugaskan? Ambil Nomor Saja tetap bisa: isi perihal, deskripsi, tanggal pelaksanaan, dan tempat — nomornya tercatat di Buku Register Surat Perintah.</p></div>
-    <div id="spBlokNomorSaja" style="display:none">
-      <div style="margin-top:10px"><label>Deskripsi Kegiatan <span class="req">*</span></label>
-        <textarea id="spDeskripsi" rows="3" placeholder="Contoh: Menghadiri rapat koordinasi… / melaksanakan tugas…"></textarea></div>
-      <div style="margin-top:10px"><label>Atas Nama / Unit yang Meminta</label>
-        <input id="spUnitPeminta" placeholder="Contoh: Seksi Bimbingan Klien Dewasa"></div>
-    </div>
-    <div id="spBlokSprint">
-      <p class="muted small" style="margin:10px 0 0">Pilih keperluan dan tanggal pelaksanaan saja; isi Surat Perintah otomatis mengikuti registrasi.</p>
-      <div id="spBlokKeperluan" style="display:none;margin-top:10px"><label>Keperluan Surat Perintah</label>
-        <select id="spKeperluan" onchange="persuratanKeperluanBerubah()"></select>
-        <p class="muted small" id="spKeperluanHint" style="margin:4px 0 0"></p></div>
-      <div id="spRingkasanOtomatis" class="muted small" style="margin-top:10px"></div>
-    </div>
-    <div class="form-grid" style="margin-top:10px">
-      <div><label>Tanggal Pelaksanaan</label><input id="spTglPelaksanaan" type="date" value="${hariIniLokalISO()}"></div>
-      <div id="spBlokTempat" style="display:none"><label>Tempat Pelaksanaan</label><input id="spTempat" placeholder="Contoh: Lapas/Rutan, rumah penjamin, Pengadilan Negeri…"></div>
     </div>`}
     <div class="btn-row" style="margin-top:12px">
       <div id="spBlokSudahTerbit" style="display:none"></div>
-      <button class="gold" id="spTombolAmbil" onclick="persuratanAmbilPerintah()">${ME && ME.peran !== 'PK' ? 'Ambil Nomor Saja' : 'Ambil Nomor Surat Perintah'}</button>
+      <button class="gold" id="spTombolAmbil" onclick="persuratanAmbilPerintah()">Ambil Nomor Saja</button>
     </div>
   </div>
   <div class="card anim-in-1" style="margin-top:14px">
@@ -9181,8 +9158,9 @@ function persuratanCaraBerubah() {
 }
 async function persuratanAmbilPerintah() {
   const perihal = document.getElementById('spPerihal').value.trim();
-  if ((ME && ME.peran !== 'PK')
-    || document.getElementById('spCara')?.value === 'NOMOR_SAJA') {
+  // v5.29 — menu Surat Perintah hanya Ambil Nomor Saja;
+  // sprint tugas otomatis saat Generate PDF di Tugas Saya.
+  if (true) {
     if (!perihal) { toast('Perihal wajib diisi.', 'err'); return; }
     const deskripsi = document.getElementById('spDeskripsi').value.trim();
     const tglPelaksanaan = document.getElementById('spTglPelaksanaan').value;
@@ -9289,7 +9267,9 @@ function sprintNomorTugasHTML(t) {
   if (nomor && !nomor.includes('…..')) {
     return `<span class="meta-penanda ok" title="Nomor Surat Perintah tugas ini">Surat Perintah ${esc(nomor)}</span>`;
   }
-  return `<button class="gold sm" onclick="openAmbilNomorSprintModal(${t.id})">Ambil Nomor Surat Perintah</button>`;
+  return t.sprint_rencana
+    ? `<button class="gold sm" onclick="openRencanaSprintModal(${t.id})">Generate PDF Surat Perintah</button>`
+    : '';
 }
 // v3.78 — Perencanaan & Surat Perintah per tugas di Tugas
 // Saya (Fayhsa 25 Des 2026 17:57 WIB): PK menentukan tanggal
@@ -9344,7 +9324,7 @@ async function openRencanaSprintModal(tugasId, kodePilihan) {
     `<div class="form">
       ${terkunci
         ? `<p class="muted small">Nomor <b>${esc(terbit.nomor)}</b> sudah terbit — tidak dibuat lagi, hanya bisa dilihat.</p>`
-        : `<p class="muted small">Pilih keperluan, lalu tanggal pelaksanaan. Isi surat otomatis dari registrasi.</p>`}
+        : `<p class="muted small">Pilih keperluan, lalu tanggal pelaksanaan, lalu Generate PDF — nomor urut keperluan itu langsung ada dan tersimpan. Isi surat otomatis dari registrasi.</p>`}
       ${(r.keperluan_sprint || []).length ? `<div class="keperluan-grid-v417">${(r.keperluan_sprint || []).map(k =>
         `<div class="keperluan-kartu-v417${kepPilih && k.kode === kepPilih.kode ? ' aktif' : ''}" role="button" tabindex="0" aria-pressed="${kepPilih && k.kode === kepPilih.kode ? 'true' : 'false'}" onclick="openRencanaSprintModal(${t.id}, '${esc(k.kode)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRencanaSprintModal(${t.id}, '${esc(k.kode)}')}">
           <b>${esc(k.label)}</b>
@@ -9362,7 +9342,7 @@ async function openRencanaSprintModal(tugasId, kodePilihan) {
          <button class="ghost" onclick="cetakSuratPerintah(${terbit.id}, '${esc(terbit.nomor)}')">Lihat Surat Perintah</button>
          <button class="primary" onclick="unduhPdfPreviewFileV272('/api/surat-perintah/${terbit.id}/cetak?format=pdf', 'surat-perintah-${esc(String(terbit.nomor).replace(/[^A-Za-z0-9._-]+/g, '-'))}.pdf')">⬇ Unduh PDF</button>`
       : `<button class="ghost" onclick="closeModal()">Batal</button>
-     <button class="primary" onclick="simpanRencanaSprint()">Ambil Nomor &amp; Buat PDF</button>`);
+     <button class="primary" onclick="simpanRencanaSprint()">Generate PDF</button>`);
 }
 let SIMPAN_RENCANA_JALAN_V406 = false;
 async function simpanRencanaSprint() {
@@ -9384,10 +9364,15 @@ async function simpanRencanaSprint() {
       }) });
     closeModal();
     if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
-    suksesKartuTiketV396({ nomor: r.nomor, perihal,
-      detail: 'Tanggal pelaksanaan tercatat di Buku Surat Perintah.',
-      onUnduh: r.catatan && r.catatan.id
-        ? () => cetakSuratPerintah(r.catatan.id, r.nomor) : null });
+    // v5.29 — Generate PDF: nomor keperluan ini langsung
+    // ada (baru berurut atau nomor tersimpan yang sama),
+    // PDF-nya langsung dibuka.
+    if (r.catatan && r.catatan.id) {
+      cetakSuratPerintah(r.catatan.id, r.nomor);
+    } else {
+      suksesKartuTiketV396({ nomor: r.nomor, perihal,
+        detail: 'Nomor tersimpan untuk keperluan ini.' });
+    }
   } catch (e) { toast(e.message, 'err'); }
   finally { SIMPAN_RENCANA_JALAN_V406 = false; }
 }

@@ -493,6 +493,28 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Nomor sprint per keperluan (v5.29, Fayhsa 31 Des 2026
+  17:15-17:19 WIB): nomor sprint tugas diambil otomatis
+  saat **Generate PDF** dari Tugas Saya/Detail Tugas
+  Mobile per keperluan — langsung ada, tetap berurut per
+  klasifikasi, tersimpan satu nomor per (tugas/Litmas,
+  keperluan), Generate PDF yang sama mengembalikan nomor
+  tersimpan itu tanpa mengambil urut lagi. Dewasa:
+  Kunjungan Penjamin + Kunjungan Klien (Lapas/Rutan);
+  Anak: Kunjungan Kepolisian + Kunjungan Orang Tua +
+  Kunjungan Korban; limpahan Dewasa Penjamin saja, Anak
+  Orang Tua saja; keperluan silang kategori ditolak
+  server; nomor lama Anak berkode Dewasa alias
+  Kepolisian/Orang Tua. PK tidak mengambil sprint tugas
+  manual di menu Surat Perintah (web menu hanya Ambil
+  Nomor Saja tanpa tugas + register, server menolak
+  MENU_SURAT_PERINTAH bertugas 409, Mobile tanpa tombol
+  Ambil Nomor Sprint). Test tools/test-v529.mjs.
+- Surat Perintah depan dashboard hilang (v5.28, Fayhsa
+  31 Des 2026 17:14 WIB): Beranda Mobile tanpa kartu pintu
+  "Surat Perintah Saya"; Surat Perintah dilihat dari Detail
+  Tugas (v5.27), kartu Sidang TPP/Monitoring/Wajib Lapor/H-7
+  tetap. Test tools/test-v528.mjs.
 - Surat Perintah Mobile bisa dilihat lagi (v5.27, Fayhsa
   31 Des 2026 16:52 WIB): Surat Perintah terbit selalu bisa
   dilihat lagi dari Detail Tugas Mobile, termasuk sesudah

@@ -12313,7 +12313,7 @@ app.post('/api/mobile/v1/tugas/:id/ambil-nomor-sprint',
       return res.status(403).json({ error: 'Peran Anda tidak berhak mengambil nomor Surat Perintah' });
     }
     const b = req.body && typeof req.body === 'object' ? req.body : {};
-    const klien = db.prepare('SELECT nama FROM klien WHERE id=?')
+    const klien = db.prepare('SELECT nama, kategori FROM klien WHERE id=?')
       .get(t.klien_id);
     const perihal = String(b.perihal || '').trim().slice(0, 300)
       || 'Surat Perintah Pelaksanaan Penelitian Kemasyarakatan'
@@ -12327,15 +12327,22 @@ app.post('/api/mobile/v1/tugas/:id/ambil-nomor-sprint',
     const deteksiMobile = suratTugasLitmasV400
       .deteksiLimpahLitmasV400({ litmas: lit, kedudukan: {}, teks: '' });
     const cekKepMobile = suratTugasLitmasV400
-      .validasiKeperluanV400(deteksiMobile, b.keperluan_sprint);
+      .validasiKeperluanV400(deteksiMobile, b.keperluan_sprint,
+        { kategori: klien && klien.kategori });
     if (cekKepMobile.error) {
       return res.status(400).json({ error: cekKepMobile.error });
     }
+    const perihalMobileV529 = cekKepMobile.keperluan
+      && !perihal.includes(suratTugasLitmasV400
+        .LABEL_KEPERLUAN[cekKepMobile.keperluan])
+      ? perihal + ' — ' + suratTugasLitmasV400
+        .LABEL_KEPERLUAN[cekKepMobile.keperluan] : perihal;
     const hasil = ambilNomorBukuPerintahV237(req.user, jenis,
-      tanggalSurat, perihal, Number(lit.id),
+      tanggalSurat, perihalMobileV529, Number(lit.id),
       { keperluan_sprint: cekKepMobile.keperluan,
         daftar_keperluan_sprint: suratTugasLitmasV400
-          .keperluanSuratTugasLitmasV400({ deteksi: deteksiMobile })
+          .keperluanSuratTugasLitmasV400({ deteksi: deteksiMobile,
+            kategori: klien && klien.kategori })
           .map(k => k.kode) });
     const sprint = sprintMobileV364(lit, t.id);
     const tautanDraft = sprint ? sprint.tautan_draft : null;
@@ -20212,18 +20219,34 @@ function statusPelaksanaanLitmas(l) {
   // v4.00 — keperluan surat tugas + bukti terpisah: bukan
   // limpahan bukti klien (foto wawancara) + bukti penjamin;
   // limpahan bukti penjamin saja.
+  // v5.29 — kategori klien menentukan keperluan sprint:
+  // Anak Kepolisian/Orang Tua/Korban, Dewasa Klien
+  // (Lapas/Rutan)/Penjamin; nomor lama berkode padanan
+  // tetap terbaca sebagai nomor keperluan itu.
+  const kategoriLitmasV529 = (() => { try {
+    const kk = db.prepare('SELECT kategori FROM klien WHERE id=?')
+      .get(l.klien_id); return kk ? kk.kategori : null;
+  } catch (e) { return null; } })();
   const keperluanSuratTugasV400 = suratTugasLitmasV400
     .keperluanSuratTugasLitmasV400({ deteksi: deteksiLimpahV400,
+      kategori: kategoriLitmasV529,
       pemohon: l.pemohon }).map(k => {
       let nomorTerbit = null;
       try {
+        const aliasV529 = Object.keys(
+          suratTugasLitmasV400.ALIAS_KEPERLUAN_ANAK_V529)
+          .find(a => suratTugasLitmasV400
+            .ALIAS_KEPERLUAN_ANAK_V529[a] === k.kode) || k.kode;
         nomorTerbit = db.prepare(`SELECT nomor, tanggal_pelaksanaan
           FROM buku_surat_perintah WHERE litmas_id IN (?, ?||'.0')
-          AND klasifikasi='PK.07.01' AND keperluan_sprint=?
+          AND klasifikasi='PK.07.01'
+          AND keperluan_sprint IN (?, ?)
           AND status='TERCATAT' ORDER BY id ASC LIMIT 1`)
-          .get(sid(l.id), sid(l.id), k.kode) || null;
+          .get(sid(l.id), sid(l.id), k.kode, aliasV529) || null;
       } catch (e) { /* kolom belum ada */ }
-      const buktiAda = k.kode === 'KUNJUNGAN_KLIEN' ? !!foto
+      const buktiAda = ['KUNJUNGAN_KLIEN', 'KUNJUNGAN_KEPOLISIAN']
+        .includes(k.kode) ? !!foto
+        : k.kode === 'KUNJUNGAN_KORBAN' ? !!fotoKorban
         : !!fotoPenjamin;
       return { ...k, nomor: nomorTerbit ? nomorTerbit.nomor : null,
         tanggal_pelaksanaan: nomorTerbit
@@ -35473,7 +35496,7 @@ function tugasSprintPkV378(user, hanyaTugasIds) {
       })();
       const keperluanDasarV419 = adaLitmas
         ? suratTugasLitmasV400.keperluanSuratTugasLitmasV400({
-          deteksi: deteksiLimpah,
+          deteksi: deteksiLimpah, kategori: klien.kategori,
           pemohon: lit && lit.pemohon,
           penjaminNama: penjaminSprint && penjaminSprint.nama,
           penjaminAlamat: penjaminSprint && penjaminSprint.alamat,
@@ -35578,6 +35601,17 @@ function tugasSprintPkV378(user, hanyaTugasIds) {
 function kunciMenuSprintDariTugasV478(b, tugas) {
   if (!b || String(b.sumber || '').toUpperCase()
     !== 'MENU_SURAT_PERINTAH') return null;
+  // v5.29 (Fayhsa 31 Des 2026 17:15 WIB): nomor sprint
+  // tugas diambil otomatis saat Generate PDF dari Tugas
+  // Saya per keperluan — PK tidak mengambil manual lewat
+  // menu Surat Perintah. Menu tinggal Ambil Nomor Saja
+  // tanpa tugas + register nomor sendiri.
+  if (tugas) {
+    return 'Surat Perintah tugas dibuat otomatis dari Tugas '
+      + 'Saya: pilih keperluan lalu Generate PDF, nomor urut '
+      + 'tersimpan untuk keperluan itu dan PDF yang sama '
+      + 'tidak mengambil nomor baru. Nomor belum diambil.';
+  }
   if (tugas && tugas.sprint_dari_tugas_terbit) {
     return 'Surat Perintah klien ini sudah dibuat dari tugas'
       + ((tugas.sprint_dari_tugas_nomor || []).length
@@ -35608,7 +35642,8 @@ function validasiKeperluanTugasV400(tugas, keperluan) {
     return { error: 'Keperluan kunjungan hanya untuk tugas Litmas. Nomor belum diambil.' };
   }
   const deteksi = { limpah: !!tugas.limpah, ambigu: !!tugas.limpah_ambigu };
-  return suratTugasLitmasV400.validasiKeperluanV400(deteksi, keperluan);
+  return suratTugasLitmasV400.validasiKeperluanV400(deteksi, keperluan,
+    { kategori: tugas.kategori });
 }
 // v4.03 — Perencanaan & Surat Perintah dari tugas: PK hanya
 // memilih Keperluan Surat Perintah + Tanggal Pelaksanaan.
@@ -35775,7 +35810,8 @@ function suratPerintahModelV378(r) {
   untuk.push(definisi.lapor.replace('Kepala Balai Pemasyarakatan.',
     'Kepala ' + (INSTANSI.nama_panjang || INSTANSI.nama) + '.'));
   return {
-    formatPenjaminV478: ['KUNJUNGAN_PENJAMIN','KUNJUNGAN_KLIEN']
+    formatPenjaminV478: ['KUNJUNGAN_PENJAMIN','KUNJUNGAN_KLIEN',
+      'KUNJUNGAN_KEPOLISIAN','KUNJUNGAN_ORANG_TUA','KUNJUNGAN_KORBAN']
       .includes(r.keperluan_sprint), // v4.78 kedua sprint Litmas persis lampiran Fayhsa (penjamin + klien Lapas/Rutan), halaman 1-2
     judul: 'Surat Perintah — ' + definisi.label,
     kop: { logo: asesmenLogoBufferV272(), baris: kopBarisSuratV487() },
@@ -35785,8 +35821,9 @@ function suratPerintahModelV378(r) {
     dasar: (() => {
       const dasarModel = pecah(r.dasar, definisi.dasar, true);
       const lit = dataV421 && dataV421.lit;
-      if (['KUNJUNGAN_PENJAMIN','KUNJUNGAN_KLIEN']
-        .includes(r.keperluan_sprint) && lit
+      if (['KUNJUNGAN_PENJAMIN','KUNJUNGAN_KLIEN',
+        'KUNJUNGAN_KEPOLISIAN','KUNJUNGAN_ORANG_TUA',
+        'KUNJUNGAN_KORBAN'].includes(r.keperluan_sprint) && lit
         && (lit.pemohon || lit.no_surat_permintaan
           || lit.no_surat_masuk || lit.no_surat_pelimpahan)) {
         const nomorSurat = lit.no_surat_permintaan
@@ -35802,8 +35839,9 @@ function suratPerintahModelV378(r) {
           + ' Perihal Permintaan Permohonan Pembuatan Litmas'
           + (usulan ? ' ' + usulan : '')
           + (dataV421.klien && dataV421.klien.nama
-            ? ' untuk Narapidana a.n **'
-              + dataV421.klien.nama + '.**' : '') + '';
+            ? ' untuk ' + (/anak/i.test(String(
+                dataV421.klien.kategori || '')) ? 'Anak' : 'Narapidana')
+              + ' a.n **' + dataV421.klien.nama + '.**' : '') + '';
       }
       return dasarModel;
     })(),
@@ -36005,7 +36043,7 @@ function cariSprintTerbitV406(litmasId, tugasId, keperluan,
   if (keperluan) {
     const daftar = (daftarKeperluan && daftarKeperluan.length
       ? daftarKeperluan
-      : ['KUNJUNGAN_KLIEN', 'KUNJUNGAN_PENJAMIN'])
+      : suratTugasLitmasV400.DAFTAR_KEPERLUAN)
       .map(kode => ({ kode }));
     if (!daftar.some(k => k.kode === keperluan)) {
       return rows.find(r => r.keperluan_sprint === keperluan) || null;
@@ -36129,7 +36167,7 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
             ((sprint && sprint.daftar_keperluan_sprint
               && sprint.daftar_keperluan_sprint.length)
               ? sprint.daftar_keperluan_sprint
-              : ['KUNJUNGAN_KLIEN', 'KUNJUNGAN_PENJAMIN'])
+              : suratTugasLitmasV400.DAFTAR_KEPERLUAN)
               .map(kode => ({ kode })), barisLitmas)
             .perKode[keperluan] || null
         : barisLitmas[0] || null;
@@ -36142,7 +36180,9 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
           sudahAda = { ...sudahAda, keperluan_sprint: keperluan };
         } catch (e) { /* kolom lama */ }
       } else if (sudahAda && keperluan
-          && sudahAda.keperluan_sprint !== keperluan) {
+          && sudahAda.keperluan_sprint !== keperluan
+          && suratTugasLitmasV400.ALIAS_KEPERLUAN_ANAK_V529[
+            sudahAda.keperluan_sprint] !== keperluan) {
         sudahAda = null; // keperluan lain: nomor baru di bawah
       }
       if (sudahAda) {
