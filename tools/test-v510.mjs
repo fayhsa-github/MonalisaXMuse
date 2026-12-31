@@ -13,7 +13,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.10', app.includes("APP_VERSION = 'v5.10'"));
+cek('APP_VERSION v5.10', app.includes("APP_VERSION = 'v5.12'"));
 
 const awal = app.indexOf('async function openLangkahTugasModal(id)');
 const akhir = app.indexOf('// v3.10 — tombol "Sempurnakan dengan AI"', awal);

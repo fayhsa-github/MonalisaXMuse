@@ -10,7 +10,7 @@ const app = readFileSync('public/app.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.10'"));
+cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.12'"));
 cek('penanda tahap lanjut v5.06', app.includes('tahapLanjutV506'));
 
 const awal = app.indexOf('function aksiTugasHTML(t) {');
@@ -42,10 +42,8 @@ cek('sidang TPP menunggu keputusan: hanya Detail',
 const final = aksi({ ...dasar, pelaksanaan: { alur_baru: true,
   tahap: 'FINALISASI', pengiriman_srikandi: { diputuskan: true,
     nomor_surat_keluar: 'WP.10.PAS.8/T/PK.07.01/5/2026', status: 'MENUNGGU' } } });
-cek('final bernomor: Kirim Srikandi + nomor + Detail, tanpa bukti/asesmen/sprint',
-  final.includes('Kirim Srikandi')
-  && final.some(l => l.startsWith('Nomor surat keluar WP.'))
-  && final.includes('Detail')
+cek('final bernomor: Kirim Srikandi + Detail saja, tanpa bukti/asesmen/sprint (v5.12)',
+  final.join('|') === 'Kirim Srikandi|Detail'
   && !final.includes('Unggah Bukti Pelaksanaan')
   && !final.includes('Asesmen')
   && !final.includes('Lihat Surat Perintah'), final.join('|'));

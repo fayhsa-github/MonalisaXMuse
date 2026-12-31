@@ -12,15 +12,15 @@ const server = readFileSync('server.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.10'"));
+cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.12'"));
 cek('kipas tidak memasukkan penanda menunggu-surat-keluar',
   app.includes("utama.kunci !== 'menunggu-surat-keluar'"));
 cek('tidak ada tombol menunggu kedua di kipas',
   !app.includes("items.push({ label: 'Menunggu Nomor Surat Keluar'"));
 cek('status Berikutnya server tetap menyebut menunggu nomor',
   server.includes("kode: 'MENUNGGU_NOMOR_SURAT_KELUAR'"));
-cek('nomor terbit tetap tampil di kipas',
-  app.includes("'Nomor surat keluar ' + ps.nomor_surat_keluar"));
+cek('tombol info nomor terbit hilang dari kipas (v5.12)',
+  !app.includes("'Nomor surat keluar ' + ps.nomor_surat_keluar"));
 
 // Simulasi aksiTugasHTML dengan stub kipas.
 const awal = app.indexOf('function aksiTugasHTML(t) {');
@@ -50,9 +50,8 @@ const bernomor = aksi({ ...dasar, pelaksanaan: { alur_baru: true,
   tahap: 'FINALISASI', pengiriman_srikandi: { diputuskan: true,
     nomor_surat_keluar: 'WP.10.PAS.8/T/PK.07.01/2/2026',
     status: 'MENUNGGU' } } });
-cek('simulasi bernomor: Kirim Srikandi + nomor tampil',
-  bernomor.some(i => i.label === 'Kirim Srikandi')
-  && bernomor.some(i => i.label.startsWith('Nomor surat keluar WP.')),
+cek('simulasi bernomor: Kirim Srikandi + Detail saja (v5.12)',
+  bernomor.map(i => i.label).join('|') === 'Kirim Srikandi|Detail',
   JSON.stringify(bernomor.map(i => i.label)));
 
 console.log(`\n${lulus}/${lulus + gagal} lulus`);

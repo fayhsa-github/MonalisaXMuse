@@ -10,7 +10,7 @@ const app=readFileSync('public/app.js','utf8');
 const css=readFileSync('public/style.css','utf8');
 const pkg=readFileSync('package.json','utf8');
 try{execFileSync('node',['--check','public/app.js'],{stdio:'pipe'});cek('node --check app.js',true);}catch{cek('node --check app.js',false);}
-cek('APP_VERSION v4.84',app.includes("APP_VERSION = 'v5.10'"));
+cek('APP_VERSION v4.84',app.includes("APP_VERSION = 'v5.12'"));
 cek('token easing standar + pegas satu sumber',
   css.includes('--ease-standar-v484:cubic-bezier(.22,1,.36,1)')
   && css.includes('--ease-pegas-v484:cubic-bezier(.34,1.56,.64,1)'));

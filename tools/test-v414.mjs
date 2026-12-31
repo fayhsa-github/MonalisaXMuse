@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v5.10';"));
+cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v5.12';"));
 const fan = app.slice(app.indexOf('function aksiTugasHTML(t)'),
   app.indexOf('function renderTugasSayaTable()'));
 cek('kipas dua keperluan Buat/Lihat per label',

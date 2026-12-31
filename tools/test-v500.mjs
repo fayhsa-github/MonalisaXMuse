@@ -13,7 +13,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.00', app.includes("APP_VERSION = 'v5.10'"));
+cek('APP_VERSION v5.00', app.includes("APP_VERSION = 'v5.12'"));
 const a = mobile.indexOf('Form Daftar Sidang TPP');
 const layar = mobile.slice(a, mobile.indexOf('// ---------- Layar Sidang TPP:', a));
 cek('Mobile pilihan dropdown RRI/Kriminogenik/ISPN/residivisme',
