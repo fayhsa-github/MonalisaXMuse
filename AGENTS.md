@@ -493,6 +493,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Tombol menunggu nomor surat keluar hilang dari kipas
+  Tugas Saya (v5.05, Fayhsa 31 Des 2026 14:58 WIB):
+  sesudah keputusan Sidang TPP dan sebelum nomor surat
+  keluar diterbitkan operator, kipas aksi Tugas Saya
+  tidak memunculkan tombol nonaktif Menunggu Nomor Surat
+  Keluar. PK cukup melihat status Berikutnya di kolom
+  Status dan pemberitahuan saat nomor terbit; Kirim
+  Srikandi tetap hanya sesudah nomor, nomor terbit tetap
+  tampil di kipas. Test tools/test-v505.mjs.
 - Isian Sidang TPP tersimpan otomatis (v5.04, Fayhsa
   31 Des 2026 14:48 WIB): modal Isian TPP peserta yang
   belum diputuskan menyimpan snapshot isian (otomatis dari

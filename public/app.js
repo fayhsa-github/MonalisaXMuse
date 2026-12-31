@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.04';
+const APP_VERSION = 'v5.05';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -16550,8 +16550,14 @@ function aksiTugasHTML(t) {
   const items = [...rencanaItems, unggah, asesmen].filter(Boolean); // v4.14
   // Aksi tahap lain + status Nomor surat keluar: lingkaran
   // tambahan sebelum Detail, tidak ada yang hilang.
+  // v5.05 (Fayhsa 31 Des 2026 14:58 WIB) — tombol
+  // menunggu nomor surat keluar tidak dimunculkan di kipas:
+  // PK cukup melihat status Berikutnya di kolom Status dan
+  // pemberitahuan saat nomor terbit. Penanda utama tetap
+  // dipakai agar Kirim Srikandi tidak muncul sebelum nomor.
   if (utama && utama.kunci !== 'unggah'
-      && utama.kunci !== 'laporan-pendampingan')
+      && utama.kunci !== 'laporan-pendampingan'
+      && utama.kunci !== 'menunggu-surat-keluar')
     items.push({ label: utama.label, ikon: utama.ikon, emas: true,
       onclick: utama.onclick });
   const ps = pel && pel.pengiriman_srikandi;
@@ -16560,9 +16566,7 @@ function aksiTugasHTML(t) {
     if (ps.nomor_surat_keluar)
       items.push({ label: 'Nomor surat keluar ' + ps.nomor_surat_keluar, ikon: '✉',
         nonaktif: true, alasan: 'tercatat oleh operator umum' });
-    else
-      items.push({ label: 'Menunggu Nomor Surat Keluar', ikon: '✉',
-        nonaktif: true, alasan: 'menunggu operator umum' });
+    // v5.05 — belum bernomor: tanpa tombol menunggu di kipas.
   }
   if (!items.some(i => i.emas)) {
     const belum = rencanaItems.find(i => i.onclick
