@@ -18,7 +18,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.51', app.includes("APP_VERSION = 'v4.95'"));
+cek('APP_VERSION v4.51', app.includes("APP_VERSION = 'v4.96'"));
 // Klasifikasi semua layanan dari jenis usulan/masuk.
 cek('Litmas dari jenis usulan + PERMINTAAN_LITMAS',
   lib.layananDariJenisV451('Litmas') === 'LITMAS'
