@@ -20188,7 +20188,13 @@ function statusPelaksanaanLitmas(l) {
   let tahap = 'BELUM_DIMULAI', label = 'Belum dimulai';
   if (selesaiFinal177) { tahap = 'SELESAI'; label = 'Selesai — laporan final Srikandi ter-upload'; }
   else if (sudahSidang) {
-    tahap = 'SIDANG_TPP';
+    // v5.15 — sudah diputuskan = FINALISASI (sama alur
+    // episode), bukan SIDANG_TPP menunggu keputusan;
+    // tahap lama menelan pilihan Kirim Srikandi di
+    // Tugas Saya (Fayhsa 31 Des 2026 15:42 WIB).
+    tahap = (pengirimanSrikandi && pengirimanSrikandi.diputuskan
+        && pengirimanSrikandi.keputusan !== 'Perlu Perbaikan')
+      ? 'FINALISASI' : 'SIDANG_TPP';
     // v1.77: sesudah diputuskan, langkah berikutnya action PK di
     // Tugas Saya (kirim Srikandi), bukan menu Sidang TPP.
     if (pengirimanSrikandi && pengirimanSrikandi.status === 'SELESAI') label = 'Pengiriman Srikandi selesai';
@@ -20221,7 +20227,7 @@ function statusPelaksanaanLitmas(l) {
     if (tahap === 'ANEV') return { kode: 'MENUNGGU_ANEV', label: 'Menunggu Anev', penjelasan: 'Pantau chat Anev; revisi bila diminta.' };
     if (tahap === 'PERLU_PERBAIKAN') return { kode: 'UNGGAH_REVISI', label: 'Unggah revisi laporan', penjelasan: 'Perbaiki sesuai catatan Anev lalu unggah revisi.' };
     if (tahap === 'ANTRIAN_TPP') return { kode: 'DAFTAR_SIDANG', label: 'Daftar Sidang TPP', penjelasan: 'Layak Sidang — daftarkan ke jadwal Sidang TPP.' };
-    if (tahap === 'SIDANG_TPP') {
+    if (tahap === 'SIDANG_TPP' || tahap === 'FINALISASI') { // v5.15
       if (pengirimanSrikandi && pengirimanSrikandi.diputuskan
           && !suratKeluarV414.nomor)
         return { kode: 'MENUNGGU_NOMOR_SURAT_KELUAR', label: 'Menunggu Nomor Surat Keluar', penjelasan: 'Nomor surat keluar dicatat operator umum dulu, baru kirim/upload laporan final Srikandi.' }; // v4.14

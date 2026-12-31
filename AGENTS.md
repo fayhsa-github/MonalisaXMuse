@@ -493,6 +493,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Pilihan Kirim Srikandi tidak boleh tertelan tahap
+  (v5.15, Fayhsa 31 Des 2026 15:42 WIB): peserta
+  diputuskan final tahap server FINALISASI (Perlu
+  Perbaikan bukan finalisasi, loop v5.12); menu Aksi
+  Tugas Saya mengecek pengiriman Srikandi sebelum
+  aturan menunggu keputusan, jadi diputuskan +
+  bernomor + dokumen final belum terunggah selalu
+  menawarkan Kirim Srikandi + Detail walau tahap
+  terbaca SIDANG_TPP. Modal pilihan PDF bertandatangan
+  hilang hanya bila dokumen final peserta itu sudah
+  terunggah, bukan karena status SELESAI saja.
+  Test tools/test-v515.mjs.
+- Tombol Aksi Tugas Saya pill teks biasa (v5.14,
+  Fayhsa 31 Des 2026 15:41 WIB): menu Aksi Tugas Saya
+  daftar vertikal pill teks polos tanpa lingkaran/ikon
+  kipas (desktop menempel tombol, HP lembar bawah pill
+  penuh); langkah berikutnya emas, nonaktif redup.
+  Klien Bimbingan tetap kipas. Test tools/test-v514.mjs.
 - Tombol info Nomor surat keluar hilang dari kipas
   Tugas Saya (v5.11, Fayhsa 31 Des 2026 15:23 WIB):
   kipas tahap final bernomor tinggal Kirim Srikandi +

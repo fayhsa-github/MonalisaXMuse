@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.13';
+const APP_VERSION = 'v5.15';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -16215,10 +16215,14 @@ function fanIkonSVGV415(ikon) {
   }[ikon] || '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>';
   return `<svg class="fan-ikon-v415" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${jalur}</svg>`;
 }
-function fanAksiHTMLV408(id, items, labelAria, arah) {
-  FAN_AKSI_V408[id] = { items, arah: arah === 'kanan' ? 'kanan' : 'kiri' };
+function fanAksiHTMLV408(id, items, labelAria, arah, mode) {
+  FAN_AKSI_V408[id] = { items, arah: arah === 'kanan' ? 'kanan' : 'kiri', mode: mode || 'kipas' };
   const kanan = arah === 'kanan';
-  return `<span class="fan-aksi-v408${kanan ? ' fan-kanan-v415' : ''}"><button type="button" class="fan-tombol-v408" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(labelAria || 'Aksi')}" onclick="toggleFanAksiV408(this,'${id}')">Aksi <span aria-hidden="true">${kanan ? '›' : '‹'}</span></button></span>`;
+  // v5.14 (Fayhsa 31 Des 2026 15:41 WIB) — Tugas Saya:
+  // tombol Aksi pill teks biasa, menu pill teks polos
+  // tanpa lingkaran/ikon kipas.
+  const pill = mode === 'pill';
+  return `<span class="fan-aksi-v408${kanan ? ' fan-kanan-v415' : ''}"><button type="button" class="fan-tombol-v408${pill ? ' aksi-pill-tombol-v514' : ''}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(labelAria || 'Aksi')}" onclick="toggleFanAksiV408(this,'${id}')">Aksi <span aria-hidden="true">${pill ? '▾' : kanan ? '›' : '‹'}</span></button></span>`;
 }
 function tutupFanAksiV408(kembaliFokus) {
   const ov = document.querySelector('.fan-overlay-v408');
@@ -16298,6 +16302,59 @@ function toggleFanAksiV408(btn, id) {
   ov.appendChild(menu);
   document.body.appendChild(ov);
   btn.setAttribute('aria-expanded', 'true');
+  // v5.14 — menu pill teks biasa Tugas Saya: daftar
+  // vertikal pill polos (tanpa lingkaran/ikon), desktop
+  // menempel tombol Aksi, HP lembar bawah pill penuh.
+  if (fan.mode === 'pill') {
+    ov.classList.add('aksi-pill-overlay-v514');
+    menu.className = 'aksi-pill-menu-v514';
+    const elsPill = items.map(it => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'aksi-pill-item-v514' + (it.emas ? ' emas' : '')
+        + (it.nonaktif ? ' nonaktif' : '');
+      b.setAttribute('role', 'menuitem');
+      if (it.nonaktif) { b.disabled = true; b.title = it.alasan || ''; }
+      if (it.attrs) Object.entries(it.attrs)
+        .forEach(([k, v]) => b.setAttribute(k, v));
+      b.textContent = it.label;
+      b.setAttribute('aria-label', it.label
+        + (it.emas ? ' (langkah berikutnya)' : '')
+        + (it.nonaktif && it.alasan ? ' — ' + it.alasan : ''));
+      if (it.onclick) b.setAttribute('onclick', it.onclick);
+      b.addEventListener('click', () => tutupFanAksiV408(false));
+      menu.appendChild(b);
+      return b;
+    });
+    if (window.innerWidth > 640) {
+      const r = btn.getBoundingClientRect();
+      menu.style.top = Math.min(r.bottom + 6,
+        Math.max(8, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+      menu.style.left = Math.max(8,
+        Math.min(r.right - menu.offsetWidth,
+          window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    }
+    ov.addEventListener('click', e => {
+      if (e.target === ov) tutupFanAksiV408(true);
+    });
+    ov.addEventListener('keydown', e => {
+      const aktif = elsPill.filter(b => !b.disabled);
+      const idx = aktif.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); tutupFanAksiV408(true); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const d = e.key === 'ArrowDown' ? 1 : -1;
+        (aktif[(idx + d + aktif.length) % aktif.length] || aktif[0])?.focus();
+      } else if (e.key === 'Home') { e.preventDefault(); aktif[0]?.focus(); }
+      else if (e.key === 'End') {
+        e.preventDefault(); aktif[aktif.length - 1]?.focus();
+      }
+    });
+    const pertamaPill = elsPill.find((b, i) => items[i].emas && !b.disabled)
+      || elsPill.find(b => !b.disabled);
+    setTimeout(() => pertamaPill && pertamaPill.focus(), 60);
+    return;
+  }
   // v4.16 — HP sempit: lembar aksi bawah rapi (screenshot
   // Fayhsa 29 Des 2026 10:24 WIB: label kipas panjang
   // huruf bertumpuk vertikal keluar kartu, lingkaran
@@ -16427,17 +16484,23 @@ function aksiTugasHTML(t) {
   const pel = t.pelaksanaan; const alurBaru = !!(pel && pel.alur_baru);
   // Aksi utama sesuai tahap (langkah berikutnya, emas).
   let utama = null;
-  if (alurBaru && pel.tahap === 'SIDANG_TPP')
+  // v5.15 (Fayhsa 31 Des 2026 15:42 WIB "gak ada
+  // pilihannya") — sesudah diputuskan tahap server bisa
+  // tetap terbaca SIDANG_TPP; cek pengiriman Srikandi
+  // DULU supaya pilihan Kirim Srikandi tidak tertelan
+  // aturan menunggu keputusan. Pilihan PDF muncul selama
+  // dokumen final peserta ini belum terunggah.
+  if (pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.keputusan !== 'Perlu Perbaikan' && !pel.pengiriman_srikandi.dokumen_id && !pel.pengiriman_srikandi.nomor_surat_keluar)
+    utama = { kunci: 'menunggu-surat-keluar', label: 'Menunggu Nomor Surat Keluar', ikon: '✉',
+      nonaktif: true, alasan: 'dicatat operator umum di Buku Surat Keluar' }; // v4.14
+  else if (pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.keputusan !== 'Perlu Perbaikan' && !pel.pengiriman_srikandi.dokumen_id)
+    utama = { kunci: 'srikandi', label: 'Kirim Srikandi', ikon: '✉',
+      onclick: `openKirimSrikandiModal(${t.id})` };
+  else if (alurBaru && pel.tahap === 'SIDANG_TPP')
     utama = null; // v5.06 sudah peserta, menunggu keputusan
   else if (alurBaru && pel.tahap === 'ANTRIAN_TPP')
     utama = { kunci: 'tpp', label: 'Daftar Sidang TPP', ikon: '⚖',
       onclick: `show('sidang', 'antrean')` };
-  else if (pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && !pel.pengiriman_srikandi.nomor_surat_keluar)
-    utama = { kunci: 'menunggu-surat-keluar', label: 'Menunggu Nomor Surat Keluar', ikon: '✉',
-      nonaktif: true, alasan: 'dicatat operator umum di Buku Surat Keluar' }; // v4.14
-  else if (pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.status !== 'SELESAI')
-    utama = { kunci: 'srikandi', label: 'Kirim Srikandi', ikon: '✉',
-      onclick: `openKirimSrikandiModal(${t.id})` };
   else if (t.status === 'BARU')
     utama = { kunci: 'unggah',
       label: alurBaru ? 'Mulai + Unggah Bukti' : 'Mulai', ikon: '📎',
@@ -16589,7 +16652,7 @@ function aksiTugasHTML(t) {
     onclick: `openDetailTugasModal(${t.id})` });
   const ttd = '';
   return fanAksiHTMLV408('tugas-' + t.id, items,
-    'Aksi tugas ' + (t.klien_nama || '')) + ttd;
+    'Aksi tugas ' + (t.klien_nama || ''), 'kiri', 'pill') + ttd; // v5.14 pill teks biasa
 }
 function renderTugasSayaTable() {
   const el = $('#tugasSayaList'); if (!el) return;
@@ -17445,7 +17508,10 @@ async function openKirimSrikandiModal(id) {
   // mencatat terkirim dan menyelesaikan Litmas/tugas.
   // Tidak ada lagi checklist, Catat Dikirim, Sudah
   // Ditandatangani, atau Catat Selesai terpisah.
-  const selesai508 = ps.status === 'SELESAI' || !!ps.dokumen_id;
+  // v5.15 — pilihan PDF hanya hilang bila dokumen final
+  // peserta ini benar-benar sudah terunggah; status
+  // SELESAI tanpa dokumen tidak menutup pilihan PDF.
+  const selesai508 = !!ps.dokumen_id;
   // v5.09 — modal tidak penuh teks (Fayhsa 31 Des 2026
   // 15:07 WIB): tanpa baris Litmas/hasil sidang (sudah di
   // baris Tugas Saya), tanpa perihal, hint satu frasa.
