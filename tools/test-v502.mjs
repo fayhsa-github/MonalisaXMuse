@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.05', app.includes("APP_VERSION = 'v5.05'"));
+cek('APP_VERSION v5.06', app.includes("APP_VERSION = 'v5.06'"));
 cek('server: koreksi sejenis dikenali jenis+program sama',
   server.includes('const koreksiSejenisV502 =')
   && server.includes('jenisKedudukanLayanan(jenisLayanan, program, isLitmas) === ked.jenis'));

@@ -12,7 +12,7 @@ const server = readFileSync('server.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.05', app.includes("APP_VERSION = 'v5.05'"));
+cek('APP_VERSION v5.06', app.includes("APP_VERSION = 'v5.06'"));
 cek('kipas tidak memasukkan penanda menunggu-surat-keluar',
   app.includes("utama.kunci !== 'menunggu-surat-keluar'"));
 cek('tidak ada tombol menunggu kedua di kipas',
@@ -43,10 +43,8 @@ cek('simulasi menunggu: tanpa tombol menunggu + tanpa Kirim Srikandi',
   !menunggu.some(i => /Menunggu Nomor/i.test(i.label))
   && !menunggu.some(i => i.label === 'Kirim Srikandi'),
   JSON.stringify(menunggu.map(i => i.label)));
-cek('simulasi menunggu: aksi lain tetap ada',
-  menunggu.some(i => i.label === 'Lihat Surat Perintah')
-  && menunggu.some(i => i.label === 'Unggah Bukti Pelaksanaan')
-  && menunggu.some(i => i.label === 'Detail'),
+cek('simulasi menunggu: hanya Detail (v5.06 tombol ikut progres)',
+  menunggu.length === 1 && menunggu[0].label === 'Detail',
   JSON.stringify(menunggu.map(i => i.label)));
 const bernomor = aksi({ ...dasar, pelaksanaan: { alur_baru: true,
   tahap: 'FINALISASI', pengiriman_srikandi: { diputuskan: true,

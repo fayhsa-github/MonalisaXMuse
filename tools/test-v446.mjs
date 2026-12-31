@@ -16,7 +16,7 @@ try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   execFileSync('node', ['--check', 'lib/label-dokumen-assign-v446.js'], { stdio: 'pipe' });
   cek('node --check app.js + lib', true); }
 catch { cek('node --check app.js + lib', false); }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.05'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.06'"));
 
 const req = createRequire(import.meta.url);
 const lib = req('../lib/label-dokumen-assign-v446.js');
