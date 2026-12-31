@@ -27,7 +27,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.68', app.includes("APP_VERSION = 'v4.98'"));
+cek('APP_VERSION v4.68', app.includes("APP_VERSION = 'v4.99'"));
 
 // --- Unit modul murni ---
 const lib = require(path.join(akar, 'lib/tugas-selesai-otomatis-v468.js'));

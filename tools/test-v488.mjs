@@ -19,7 +19,7 @@ const tidur = ms => new Promise(r => setTimeout(r, ms));
 const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const server = readFileSync('server.js', 'utf8');
-cek('APP_VERSION v4.88', app.includes("APP_VERSION = 'v4.98'"));
+cek('APP_VERSION v4.88', app.includes("APP_VERSION = 'v4.99'"));
 cek('server urut berkunci kode klasifikasi, bukan jenis_id',
   server.includes("require('./lib/urut-nomor-klasifikasi-v488')")
   && server.includes('urutTerbesarKlasifikasiV488(rows, jenis.kode')
