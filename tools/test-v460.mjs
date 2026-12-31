@@ -10,7 +10,7 @@ const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); } catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v4.60', app.includes("APP_VERSION = 'v5.13'"));
+cek('APP_VERSION v4.60', app.includes("APP_VERSION = 'v5.15'"));
 cek('dropdown Semua PK Sidang TPP hilang',
   !app.includes('sdPkFilter') && !app.includes('Filter PK peserta')
   && !app.includes('Filter PK antrean') && !app.includes('opsiPkV455'));

@@ -14,7 +14,7 @@ const html = readFileSync('public/wajiblapor.html', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'],
   { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v5.13'"));
+cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v5.15'"));
 
 // Satu layar tanpa scroll.
 cek('body 100dvh overflow hidden',

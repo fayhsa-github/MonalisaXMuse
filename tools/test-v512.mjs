@@ -35,5 +35,5 @@ ok(s.includes("tambah('finalisasi_peserta', 'nomor_surat_keluar'"), 'nomor per p
 ok(s.includes('litmas_episode_id'), 'pipeline saudara episode');
 ok(s.includes('perluPerbaikanTppTerakhirV512'), 'loop revisi TPP');
 ok(s.includes("['Disetujui','Ditolak'].includes(sk.keputusan)"), 'finalisasi bukan Perlu Perbaikan');
-ok(app.includes("APP_VERSION = 'v5.13'"), 'versi');
+ok(app.includes("APP_VERSION = 'v5.15'"), 'versi');
 console.log(`test-v512 ${n}/${n}`);
