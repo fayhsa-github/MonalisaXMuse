@@ -27,16 +27,17 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v5.12';"));
+cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v5.13';"));
 
 console.log('== Unit checkpoint ==');
 const daftar = cp.susunCheckpointV402({
   registrasi: '2026-12-01 09:00:00', assign: '2026-12-02',
   penunjukan: '2026-12-03', bukti: 'bukan-tanggal',
   draft: '2026-02-30', layak: '2026-12-10' });
-cek('11 checkpoint berurutan', daftar.length === 11
+cek('15 checkpoint berurutan', daftar.length === 15
   && daftar[0].kode === 'registrasi'
-  && daftar[10].kode === 'pengakhiran');
+  && daftar[9].kode === 'pengakhiran'
+  && daftar[14].kode === 'evaluasi_akhir');
 cek('tanggal sah + label Indonesia',
   daftar[0].tanggal === '2026-12-01'
   && daftar[0].tanggal_label === '1 Des 2026'

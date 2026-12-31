@@ -1,4 +1,4 @@
-// v5.12 — Tombol info Nomor surat keluar hilang dari
+// v5.13 — Tombol info Nomor surat keluar hilang dari
 // kipas Tugas Saya (Fayhsa 31 Des 2026 15:23 WIB):
 // nomor terbaca di kolom Litmas/Tugas, pemberitahuan,
 // dan modal Kirim Srikandi; kipas final bernomor
@@ -12,7 +12,7 @@ const app = readFileSync('public/app.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.12', app.includes("APP_VERSION = 'v5.12'"));
+cek('APP_VERSION v5.13', app.includes("APP_VERSION = 'v5.13'"));
 cek('tidak ada item info nomor surat keluar di kipas',
   !app.includes("'Nomor surat keluar ' + ps.nomor_surat_keluar"));
 cek('nomor tetap tampil di modal Kirim Srikandi',

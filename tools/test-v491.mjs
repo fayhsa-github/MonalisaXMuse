@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.91', app.includes("APP_VERSION = 'v5.12'"));
+cek('APP_VERSION v4.91', app.includes("APP_VERSION = 'v5.13'"));
 const pkBlok = app.slice(app.indexOf('${isPK ? `<div class="grid-3"'),
   app.indexOf("` : `<div class=\"grid\">")); // v4.98 kartu di panel Ringkasan
 cek('kartu PK tiga: Litmas + Pendampingan + Aktif Bimbingan',

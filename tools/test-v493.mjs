@@ -13,7 +13,7 @@ for (const f of ['public/app.js','server.js','lib/alur-proses-klien-v428.js']) {
   try { execFileSync('node',['--check',f],{stdio:'pipe'}); cek('node --check '+f,true); }
   catch { cek('node --check '+f,false); }
 }
-cek('APP_VERSION v4.93', app.includes("APP_VERSION = 'v5.12'"));
+cek('APP_VERSION v4.93', app.includes("APP_VERSION = 'v5.13'"));
 const label = a => a.tahap.map(t=>t.label).join('>');
 for (const k of ['belum_aktif','aktif','berakhir','litmas_saja'])
   cek('urutan '+k+' ujung Berakhir Bimbingan',

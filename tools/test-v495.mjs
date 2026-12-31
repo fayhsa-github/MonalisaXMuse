@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.96', app.includes("APP_VERSION = 'v5.12'"));
+cek('APP_VERSION v4.96', app.includes("APP_VERSION = 'v5.13'"));
 cek('gerbang penerbitan nomor di server',
   server.includes('Nomor Surat Keluar Penelitian Kemasyarakatan diterbitkan sesudah keputusan Sidang TPP tercatat'));
 cek('antrean + pemberitahuan ditahan sebelum keputusan',

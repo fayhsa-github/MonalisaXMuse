@@ -12,7 +12,7 @@ const mulai = app.indexOf('function fanGeometriV411');
 const akhir = app.indexOf('function toggleFanAksiV408');
 const fanGeometriV411 = eval('(' + app.slice(mulai, akhir).trim() + ')');
 
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.12'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.13'"));
 cek('tombol Aksi HP rata kanan bawah kartu',
   css.includes('.tugas-tabel .col-aksi,.tabel-rapi-v407 td:has(.fan-aksi-v408){grid-column:1/-1;text-align:right}')
   && css.includes('.fan-aksi-v408{display:flex;justify-content:flex-end;width:100%}'));
