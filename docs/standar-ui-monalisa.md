@@ -286,6 +286,13 @@ tidak disalin.
   teks pengguna; pengecualian nomor versi aplikasi.
 - Mengklaim selesai sebelum cek perangkat Fayhsa.
 
+- **Paket D (v5.31):** token akhir `--sentuh:44px`,
+  `--fokus`, `--garis-input`, radius; hex/inline baru
+  dilarang; fokus + garis input kontras non-teks
+  ≥3:1 terang/gelap; tombol/tab/icon/input web
+  min 44px; label terhubung `for`, `th scope="col"`
+  otomatis; Mobile `TOKEN_V531`.
+
 ## 10. Verifikasi tiap paket UI
 
 - Test statis paket: pola yang disentuh (satu tombol

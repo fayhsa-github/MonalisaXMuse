@@ -5951,3 +5951,35 @@ html[data-tema="gelap"] .tombol-salin-v484.tersalin-v484{color:#34D399;border-co
 .alur-strip-v520 li.kini .alur-titik-v520{border-color:var(--gold);background:var(--gold);color:#231a00;box-shadow:0 0 0 4px var(--gold-soft)}
 @media (max-width:640px){.tugas-kepala-v520{padding:16px}.tugas-ringkas-v520{width:100%}.tugas-ringkas-v520 span{flex:1;min-width:0}.tugas-filter-v520{display:flex;width:100%;box-sizing:border-box}.tugas-filter-v520 button{flex:1;padding:8px 6px}.alur-strip-v520 li{font-size:11px}}
 @media (prefers-reduced-motion:reduce){.tugas-premium-v520 .tugas-tabel tbody tr{transition:none}}
+
+/* v5.31 — Paket D tampilan (Fayhsa 31 Des 2026 18:21 WIB):
+   token satu sumber dibekukan, kontras non-teks, sentuh 44px.
+   Blok akhir ini menang atas aturan lama; hex/inline BARU
+   dilarang (dijaga test-v531), pakai token di bawah. */
+:root{
+  --sentuh:44px; --fokus:#7A5C00; --garis-input:#64748D;
+  --radius-kartu:12px; --radius-field:10px; --radius-pill:999px;
+}
+html[data-tema="gelap"]{--fokus:#E7C65A;--garis-input:#94A3B8}
+:focus-visible{outline:3px solid var(--fokus);outline-offset:2px}
+#appView input:not([type=checkbox]):not([type=radio]),
+#appView select,#appView textarea,
+.modal input:not([type=checkbox]):not([type=radio]),
+.modal select,.modal textarea{
+  border-color:var(--garis-input)}
+#appView input:not([type=checkbox]):not([type=radio]),
+#appView select,.modal input:not([type=checkbox]):not([type=radio]),
+.modal select{min-height:var(--sentuh)}
+#appView button.primary,#appView button.gold,#appView button.danger,
+#appView button.ghost,#appView button.sm,
+.modal button.primary,.modal button.gold,.modal button.danger,
+.modal button.ghost,.modal button.sm,
+.tugas-filter-v520 button,.aksi-pill-item-v514{
+  min-height:var(--sentuh)}
+#appView .icon-btn,.modal .icon-btn{
+  min-width:var(--sentuh);min-height:var(--sentuh);
+  display:inline-grid;place-items:center}
+#appView .tabs button,#appView .tab-adaptif button,
+#appView .modal-tabs button,.modal .modal-tabs button{
+  min-height:var(--sentuh)}
+@media print{#appView button,.modal button{min-height:0}}

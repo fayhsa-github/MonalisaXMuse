@@ -493,6 +493,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Paket D tampilan (v5.31, Fayhsa 31 Des 2026
+  18:21 WIB): token dibekukan blok akhir style.css
+  (--sentuh 44px, --fokus, --garis-input, radius),
+  hex/inline baru dilarang dijaga test; kontras
+  non-teks fokus+garis input >=3:1 terang/gelap;
+  tombol/tab/icon-btn/input web min 44px; label-for
+  + th scope otomatis semua permukaan
+  (aksesibilitasV531); Mobile TOKEN_V531
+  spasi/radius/tipe/sentuh 48 + garis isian kontras.
+  Test tools/test-v531.mjs.
 - Paket C tutup bypass (v5.30, Fayhsa 31 Des 2026
   17:42 WIB): hasil Pendampingan teks saja tidak menutup
   alur (transisi kosong->terisi tanpa laporan FINAL

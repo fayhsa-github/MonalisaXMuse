@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.30';
+const APP_VERSION = 'v5.31';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -789,6 +789,39 @@ function suksesLembarAksiV396(opsi) {
     if (a && a.fn) a.fn();
   }));
 }
+
+/* v5.31 Paket D: label terhubung field + th scope otomatis
+   semua permukaan (daftar/Detail/modal), tanpa ubah markup
+   tiap menu. Pengamat ringan, berhenti saat menulis atribut. */
+let AKSES_V531_JALAN=false, AKSES_V531_URUT=0;
+function aksesibilitasV531(akar){
+  if(AKSES_V531_JALAN||!akar||!akar.querySelectorAll) return;
+  AKSES_V531_JALAN=true;
+  try{
+    akar.querySelectorAll('thead th:not([scope])')
+      .forEach(th=>th.setAttribute('scope','col'));
+    akar.querySelectorAll('label:not([for])').forEach(lb=>{
+      if(lb.querySelector('input,select,textarea')) return;
+      let el=lb.nextElementSibling, lompat=0;
+      while(el&&lompat<3&&!/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)){
+        el=el.querySelector?el.querySelector('input,select,textarea'):null;
+        if(el) break;
+        lompat++; el=lb.parentElement?lb.parentElement.children[
+          [...lb.parentElement.children].indexOf(lb)+1+lompat]:null;
+      }
+      if(!el) return;
+      if(!el.id) el.id='field-v531-'+(++AKSES_V531_URUT);
+      lb.setAttribute('for',el.id);
+    });
+  }finally{AKSES_V531_JALAN=false;}
+}
+if(typeof MutationObserver!=='undefined'&&typeof document!=='undefined'){
+  let tundaV531=null;
+  new MutationObserver(()=>{clearTimeout(tundaV531);
+    tundaV531=setTimeout(()=>aksesibilitasV531(document.body),60);
+  }).observe(document.documentElement,{childList:true,subtree:true});
+}
+
 function openModal(title, bodyHTML, footHTML = '', opsiModal) {
   // v4.96 — modal selalu di atas kipas aksi: kipas ditutup
   // dulu supaya modal Unggah Bukti / Surat Perintah dari
