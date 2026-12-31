@@ -502,6 +502,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   ramai arsip/residivis hanya non-PK. Dashboard server
   `pendampinganBerjalan` scope + status turunan persis
   menu Pendampingan. Test tools/test-v491.mjs.
+- Alur Proses Klien ujung Berakhir Bimbingan (v4.93,
+  Fayhsa 31 Des 2026 12:32 WIB): tahap Profil Klien
+  Registrasi -> Program Aktif -> Bimbingan -> **Berakhir
+  Bimbingan** (bukan Pembimbingan). Aktif Bimbingan:
+  Bimbingan berjalan + keterangan Aktif Bimbingan, ujung
+  Berakhir Bimbingan menunggu; Berakhir: semua selesai +
+  keterangan Berakhir — Arsip; belum aktif: ujung menunggu
+  + Belum Aktif Bimbingan. Satu sumber
+  lib/alur-proses-klien-v428.js + fallback stepper sama.
+  Test tools/test-v493.mjs.
 - Rumah tiap daftar (v4.92, Fayhsa 31 Des 2026 11:55
   WIB): **Daftar Klien hanya klien Aktif Bimbingan dan
   Berakhir** (bawaan Aktif Bimbingan, Berakhir lewat

@@ -17656,7 +17656,7 @@ function klienDetail(k, user, opsiDataAnakV440) {
       jenisProgram: k.jenis_program, hariIni: hariIniLocal() }),
     // v4.28 — Alur Proses Klien hanya penanda aktif/belum:
     // Registrasi -> Program Aktif -> Bimbingan ->
-    // Pembimbingan dari keaktifan turunan yang sama.
+    // Berakhir Bimbingan dari keaktifan turunan yang sama.
     // Litmas/Rekomendasi/Sidang TPP hanya di Alur Litmas.
     alur_proses: alurProsesKlienV428.alurProsesKlienV428({
       keaktifan: klienKeaktifan(k.id),

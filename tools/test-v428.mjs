@@ -22,11 +22,11 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.92'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.93'"));
 const label = a => a.tahap.map(t => t.label).join('>');
-cek('urutan cukup Registrasi>Program Aktif>Bimbingan>Pembimbingan',
+cek('urutan cukup Registrasi>Program Aktif>Bimbingan>Berakhir Bimbingan',
   label(lib.alurProsesKlienV428({ keaktifan: 'belum_aktif' }))
-    === 'Registrasi>Program Aktif>Bimbingan>Pembimbingan');
+    === 'Registrasi>Program Aktif>Bimbingan>Berakhir Bimbingan');
 cek('tanpa Litmas/Rekomendasi/Sidang TPP di alur proses',
   !/Litmas|Rekomendasi|Sidang/.test(
     JSON.stringify(lib.alurProsesKlienV428({ keaktifan: 'aktif' }))));
@@ -37,12 +37,12 @@ cek('belum aktif: registrasi selesai, sisanya menunggu + label',
   && belum.tahap.slice(1).every(t => t.keadaan === 'menunggu')
   && belum.tahap[3].keterangan === 'Belum Aktif Bimbingan');
 const aktif = lib.alurProsesKlienV428({ keaktifan: 'aktif' });
-cek('aktif: program selesai, bimbingan+pembimbingan berjalan',
+cek('aktif: program selesai, bimbingan berjalan, berakhir menunggu',
   aktif.status_aktif === 'aktif'
   && aktif.tahap[1].keadaan === 'selesai'
   && aktif.tahap[2].keadaan === 'berjalan'
-  && aktif.tahap[3].keadaan === 'berjalan'
-  && aktif.tahap[3].keterangan === 'Aktif Bimbingan');
+  && aktif.tahap[2].keterangan === 'Aktif Bimbingan'
+  && aktif.tahap[3].keadaan === 'menunggu');
 const berakhir = lib.alurProsesKlienV428({ keaktifan: 'berakhir' });
 cek('berakhir: semua selesai + label arsip',
   berakhir.tahap.every(t => t.keadaan === 'selesai')

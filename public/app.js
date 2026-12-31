@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.92';
+const APP_VERSION = 'v4.93';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1363,7 +1363,7 @@ function pipelineStage(k) {
 function stepperHTML(k) {
   // v4.28 — Alur Proses Klien hanya penanda klien sudah
   // aktif/belum di Bapas: Registrasi -> Program Aktif ->
-  // Bimbingan -> Pembimbingan, dari alur_proses server satu
+  // Bimbingan -> Berakhir Bimbingan, dari alur_proses server satu
   // sumber keaktifan turunan. Litmas/Rekomendasi/Sidang TPP
   // tidak di sini (bisa >1 usulan) — tiap Litmas hanya di
   // Alur Litmas. Data lama tanpa alur_proses: turunkan dari
@@ -1372,9 +1372,10 @@ function stepperHTML(k) {
     || [
       { label: 'Registrasi', keadaan: 'selesai' },
       { label: 'Program Aktif', keadaan: k && (k.keaktifan === 'aktif' || k.keaktifan === 'berakhir') ? 'selesai' : 'menunggu' },
-      { label: 'Bimbingan', keadaan: k && k.keaktifan === 'aktif' ? 'berjalan' : k && k.keaktifan === 'berakhir' ? 'selesai' : 'menunggu' },
-      { label: 'Pembimbingan', keadaan: k && k.keaktifan === 'aktif' ? 'berjalan' : k && k.keaktifan === 'berakhir' ? 'selesai' : 'menunggu',
-        keterangan: k && k.keaktifan === 'aktif' ? 'Aktif Bimbingan' : k && k.keaktifan === 'berakhir' ? 'Berakhir — Arsip' : 'Belum Aktif Bimbingan' },
+      { label: 'Bimbingan', keadaan: k && k.keaktifan === 'aktif' ? 'berjalan' : k && k.keaktifan === 'berakhir' ? 'selesai' : 'menunggu',
+        keterangan: k && k.keaktifan === 'aktif' ? 'Aktif Bimbingan' : undefined },
+      { label: 'Berakhir Bimbingan', keadaan: k && k.keaktifan === 'berakhir' ? 'selesai' : 'menunggu',
+        keterangan: k && k.keaktifan === 'berakhir' ? 'Berakhir — Arsip' : k && k.keaktifan === 'aktif' ? undefined : 'Belum Aktif Bimbingan' },
     ];
   return `<div class="pipeline">${tahap.map((t, i) => {
     const cls = t.keadaan === 'selesai' ? 'done' : t.keadaan === 'berjalan' ? 'active' : '';
