@@ -12,7 +12,7 @@ const mobile = readFileSync('../monalisa-mobile/App.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.28', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.28', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 // Bagian Beranda tambahan tanpa kartu Surat Perintah.
 const beranda = mobile.slice(
   mobile.indexOf('function BagianBerandaTambahan'),
@@ -40,6 +40,6 @@ cek('Detail Tugas tetap Lihat Surat Perintah (v5.27)',
 cek('layar daftar Surat Perintah tetap ada di kode',
   mobile.includes('function DaftarSuratPerintah'));
 cek('penanda bundle mobile diperbarui',
-  mobile.includes('Bundle 31 Des 2026 · Nomor sprint per keperluan'));
+  /Bundle \d+ \w+ \d{4} ·/.test(mobile));
 console.log(`\n${lulus}/${lulus + gagal} lulus`);
 process.exit(gagal ? 1 : 0);

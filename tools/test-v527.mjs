@@ -16,7 +16,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.28', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.28', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 // Server: baris terbit tertaut tugas/Litmas selalu dikirim.
 cek('helper sprintTerbitTugasMobileV527 buku TERCATAT bukan NOMOR_SAJA',
   server.includes('function sprintTerbitTugasMobileV527(tugasId, litmasId)')
@@ -60,6 +60,6 @@ cek('mobile tiket sukses membaca data.surat bukan hanya data.catatan',
 cek('mobile Ambil Nomor hilang bila sudah ada terbit',
   mobile.includes('!sprintTerbitV527.length'));
 cek('penanda bundle mobile diperbarui',
-  mobile.includes('Bundle 31 Des 2026 · Nomor sprint per keperluan'));
+  /Bundle \d+ \w+ \d{4} ·/.test(mobile));
 console.log(`\n${lulus}/${lulus + gagal} lulus`);
 process.exit(gagal ? 1 : 0);

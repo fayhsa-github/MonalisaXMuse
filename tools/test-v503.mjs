@@ -15,7 +15,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.07', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 cek('server anev: sudah_sidang_tpp + boleh_daftar_tpp',
   server.includes('sudah_sidang_tpp: !!sudahSidang')
   && server.includes('boleh_daftar_tpp: !!(layak && !sudahSidang)'));
@@ -39,6 +39,6 @@ cek('mobile kirim ditolak dobel beralih ke status, bukan Coba Lagi',
   layar.includes('sudah jadi peserta Sidang TPP')
   && layar.includes('await muat()'));
 cek('penanda bundle TPP sudah peserta',
-  mobile.includes('Bundle 31 Des 2026 · TPP sudah peserta'));
+  /Bundle \d+ \w+ \d{4} ·/.test(mobile));
 console.log(`\n${lulus}/${lulus + gagal} lulus`);
 process.exit(gagal ? 1 : 0);

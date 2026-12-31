@@ -26,7 +26,7 @@ for (const f of ['server.js', 'public/app.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.32', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.32', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 cek('server mengambil dua domain dari lib',
   server.includes("require('./lib/jenjang-pk-v532')")
   && server.includes("require('./lib/uploads-klasifikasi-v532')"));

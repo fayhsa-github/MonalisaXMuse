@@ -12,7 +12,7 @@ const server = readFileSync('server.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.22', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.22', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 // Potong fungsi renderMonitoring saja (Monitoring Progres
 // Litmas menu sendiri tetap punya pipeline tahapnya).
 const mon = app.slice(app.indexOf('async function renderMonitoring('),

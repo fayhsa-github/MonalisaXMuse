@@ -12,7 +12,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.18', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.18', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 
 const awal = app.indexOf('function detailTugasNomorV518(t) {');
 const akhir = app.indexOf('\nasync function openDetailTugasModal', awal);

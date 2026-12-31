@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.07', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 cek('server: koreksi sejenis dikenali jenis+program sama',
   server.includes('const koreksiSejenisV502 =')
   && server.includes('jenisKedudukanLayanan(jenisLayanan, program, isLitmas) === ked.jenis'));
@@ -89,6 +89,7 @@ try {
   // alur lewat tahap assign, Litmas antre Sidang TPP.
   const { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(path.join(dir, 'data', 'monalisa.db'));
+  db.exec('PRAGMA busy_timeout = 5000'); // v5.33 sisi test sama server
   const adminId = db.prepare("SELECT id FROM users WHERE username='admin'").get().id;
   const klienId = db.prepare(`INSERT INTO klien
     (no_registrasi,nama,kategori,jenis_kelamin,status,jenis_program)

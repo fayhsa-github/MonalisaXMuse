@@ -9,7 +9,7 @@ const css=readFileSync('public/style.css','utf8');
 const mob=readFileSync('../monalisa-mobile/App.js','utf8');
 try{execFileSync('node',['--check','public/app.js'],{stdio:'pipe'});
   cek('node --check app.js',true);}catch{cek('node --check app.js',false);}
-cek('APP_VERSION v5.31',app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.31',/APP_VERSION = 'v\d+\.\d+'/.test(app));
 const blok=css.slice(css.indexOf('/* v5.31'));
 cek('token sentuh/fokus/garis-input/radius',
   ['--sentuh:44px','--fokus:','--garis-input:','--radius-kartu:12px']

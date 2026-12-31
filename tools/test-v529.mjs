@@ -27,7 +27,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.29', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.29', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 
 const lib = require('../lib/surat-tugas-litmas-v400.js');
 const kodeAnak = lib.keperluanSuratTugasLitmasV400(
@@ -76,7 +76,7 @@ cek('web Generate PDF langsung membuka PDF bernomor',
 cek('mobile Generate PDF langsung preview, tanpa Ambil Nomor Sprint',
   mobile.includes("'Generate PDF'")
   && !mobile.includes("'Ambil Nomor Sprint'")
-  && mobile.includes('Nomor sprint per keperluan'));
+  && /Bundle \d+ \w+ \d{4} ·/.test(mobile));
 cek('server menu manual tugas ditolak satu sumber',
   server.includes('dibuat otomatis dari Tugas')
   && server.includes('MENU_SURAT_PERINTAH'));

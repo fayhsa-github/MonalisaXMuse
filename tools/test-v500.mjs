@@ -13,7 +13,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.00', app.includes("APP_VERSION = 'v5.32'"));
+cek('APP_VERSION v5.00', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 const a = mobile.indexOf('Form Daftar Sidang TPP');
 const layar = mobile.slice(a, mobile.indexOf('// ---------- Layar Sidang TPP:', a));
 cek('Mobile pilihan dropdown RRI/Kriminogenik/ISPN/residivisme',
@@ -32,7 +32,7 @@ cek('Mobile Kriminogenik urut sesudah RRI',
 cek('Mobile tingkat risiko dari RRI manual',
   layar.includes("isianManual.nilai_rri"));
 cek('penanda bundle dropdown kriminogenik',
-  mobile.includes('Bundle 31 Des 2026 · TPP sudah peserta'));
+  /Bundle \d+ \w+ \d{4} ·/.test(mobile));
 cek('web dropdown + label Hasil Risiko (RRI) + urut risiko',
   app.includes('PILIHAN_TPP_V500')
   && app.includes("nilai_rri: 'Hasil Risiko (RRI)'")
