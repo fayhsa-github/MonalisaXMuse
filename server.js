@@ -84,6 +84,7 @@ const mobileV363 = require('./lib/mobile-v363');
 const chatAnevWsV473 = require('./lib/chat-anev-ws-v473'); // v4.73 websocket chat anev
 const kopSuratV487 = require('./lib/kop-surat-v487'); // v4.87 kop semua surat satu sumber
 const urutNomorKlasifikasiV488 = require('./lib/urut-nomor-klasifikasi-v488'); // v4.88 urut per kode klasifikasi
+const daftarKlienV490 = require('./lib/daftar-klien-v490'); // v4.90 label layanan Daftar Klien
 const webPushV483 = require('./lib/web-push-v483'); // v4.83 web push petugas
 // v3.64 — Monalisa Mobile tahap 2 (detail tugas, bukti lapangan
 // berkoordinat + antre offline idempoten, profil klien ringkas,
@@ -3137,7 +3138,7 @@ function programAktifKlienId(klienId) {
   try {
     const r = db.prepare(`SELECT kh.program FROM kedudukan_hukum kh
       WHERE kh.klien_id IN (?, ?||'.0') AND kh.status='Aktif'
-        AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+        AND kh.tgl_akhir IS NOT NULL AND TRIM(kh.tgl_akhir)<>'' AND kh.tgl_akhir >= date('now','localtime') /* v4.90 tanpa tanggal berakhir tidak berjalan */
         AND kh.arsip_pada IS NULL
         AND ${episodePembimbinganSahSQL('kh')}
       ORDER BY kh.id DESC LIMIT 1`).get(sid(klienId), sid(klienId));
@@ -9221,14 +9222,14 @@ function kedudukanTahapAkhirTurunan(kh, klien, semuaKedudukan) {
   return adaBaru ? null : tgl;
 }
 function klienAktifSQL(k) {
-  return `(${terdaftarPembimbinganSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episodePembimbinganSahSQL('kh')} AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', k)},0)=0))`;
+  return `(${terdaftarPembimbinganSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND kh.tgl_akhir IS NOT NULL AND TRIM(kh.tgl_akhir)<>'' AND kh.tgl_akhir >= date('now','localtime') /* v4.90 */ AND ${episodePembimbinganSahSQL('kh')} AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', k)},0)=0))`;
 }
 // Aktif TERVERIFIKASI: aktif baru yang kedudukannya tertaut ke registrasi
 // B1 SELESAI dengan dasar_hukum_nomor terisi (0 untuk data lama).
 function klienAktifTerverifikasiSQL(k) {
   // v1.28 — tetap himpunan bagian dari aktif: episode pembimbingan
   // (whitelist) DAN tertaut B1 SELESAI berdasar hukum.
-  return `(${terdaftarPembimbinganSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episodePembimbinganSahSQL('kh')} AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', k)},0)=0 AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=kh.id AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'')))`;
+  return `(${terdaftarPembimbinganSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND kh.tgl_akhir IS NOT NULL AND TRIM(kh.tgl_akhir)<>'' AND kh.tgl_akhir >= date('now','localtime') /* v4.90 */ AND ${episodePembimbinganSahSQL('kh')} AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', k)},0)=0 AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=kh.id AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'')))`;
 }
 // Tahap turunan SATU baris kedudukan (cermin JS dari tahapTurunanSQL).
 // kh boleh {id?, klien_id, program}; tanpa id, cabang B1 dilewati.
@@ -9297,7 +9298,10 @@ function kedudukanAktifBaru(kh, statusKlien, terdaftar = true, tglAkhirTurunan =
   if (terdaftar === false) return false;
   if (!kh || kh.status !== 'Aktif') return false;
   if (statusKlien === 'Selesai') return false;
-  if (kh.tgl_akhir && kh.tgl_akhir < hariIniLocal()) return false;
+  // v4.90 (Fayhsa 31 Des 2026): tanpa tanggal berakhir
+  // pembimbingan tidak dihitung berjalan/Aktif Bimbingan.
+  if (!kh.tgl_akhir || !String(kh.tgl_akhir).trim()) return false;
+  if (kh.tgl_akhir < hariIniLocal()) return false;
   // v1.38 butir 1 — tgl_akhir turunan tahap-akhir-selesai sudah lewat:
   // kedudukan ini Berakhir, tidak membuat klien aktif.
   if (tglAkhirTurunan && tglAkhirTurunan < hariIniLocal()) return false;
@@ -9469,7 +9473,7 @@ function pkPenanggungJawabPembimbinganV159(user, k) {
   try {
     return !!db.prepare(`SELECT 1 AS ada FROM kedudukan_hukum kh
       WHERE ${idMatchSQL('kh.klien_id', '?')} AND ${idMatchSQL('kh.pk_id', '?')}
-        AND kh.status='Aktif' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+        AND kh.status='Aktif' AND kh.tgl_akhir IS NOT NULL AND TRIM(kh.tgl_akhir)<>'' AND kh.tgl_akhir >= date('now','localtime') /* v4.90 */
         AND ${episodePembimbinganSQL('kh')} LIMIT 1`)
       .get(String(k.id), String(k.id), String(user.id), String(user.id));
   } catch (e) { return false; }
@@ -9738,7 +9742,7 @@ function sqlBarisPartisiKlien(where) {
         (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh
           WHERE kh.klien_id IN (CAST(b.id AS TEXT), CAST(b.id AS TEXT)||'.0')
           AND kh.status='Aktif' AND b.status<>'Selesai'
-          AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+          AND kh.tgl_akhir IS NOT NULL AND TRIM(kh.tgl_akhir)<>'' AND kh.tgl_akhir >= date('now','localtime') /* v4.90 */
           AND ${episodePembimbinganSahSQL('kh')}
           AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', 'b')},0)=0
           AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=kh.id AND r.tahap='SELESAI'
@@ -9753,7 +9757,7 @@ function sqlBarisPartisiKlien(where) {
         (CASE WHEN ${terdaftarPembimbinganSQL('k')} THEN 1 ELSE 0 END) AS terdaftar,
         (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')}
           AND kh.status='Aktif' AND k.status<>'Selesai'
-          AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+          AND kh.tgl_akhir IS NOT NULL AND TRIM(kh.tgl_akhir)<>'' AND kh.tgl_akhir >= date('now','localtime') /* v4.90 */
           AND ${episodePembimbinganSahSQL('kh')}
           AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', 'k')},0)=0) THEN 1 ELSE 0 END) AS episode_aktif,
         (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')}
@@ -9761,7 +9765,7 @@ function sqlBarisPartisiKlien(where) {
         (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')}
           AND kh.program='LATIHAN_KERJA' AND kh.status='Aktif'
           AND k.status<>'Selesai'
-          AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+          AND kh.tgl_akhir IS NOT NULL AND TRIM(kh.tgl_akhir)<>'' AND kh.tgl_akhir >= date('now','localtime') /* v4.90 */
           AND ${episodePembimbinganSahSQL('kh')}) THEN 1 ELSE 0 END) AS latihan_aktif,
         (CASE WHEN EXISTS (SELECT 1 FROM litmas l WHERE ${litKlien}
           AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})
@@ -11949,6 +11953,10 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
       kategori: k.kategori || null,
       status_label: keaktifanLabelV152('aktif'),
       program: (ked && ked.program) || k.jenis_program || null,
+      layanan_daftar: daftarKlienV490.labelLayananDaftarV490({
+        keaktifan: 'aktif', kedudukan: ked ? [ked] : [],
+        litmas: [], pendampingan: [],
+        jenisProgram: k.jenis_program, hariIni: hariIniLocal() }), // v4.90
       wajib_lapor_berikut: wajibLaporBerikutnya(k.id).tanggal,
       wajib_lapor_jatuh_tempo: wajibLaporJatuhTempoV404(k.id),
       h7_pengakhiran: !!(((ked && ked.tgl_akhir) || k.tgl_akhir)
@@ -12084,6 +12092,12 @@ app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
         fakta: [dokumen360 + ' dokumen tercatat',
           jadwalBimbinganTotal + ' Catatan Hasil Bimbingan'] },
     ] };
+  const layananDaftar490 = daftarKlienV490.labelLayananDaftarV490({
+    keaktifan,
+    kedudukan: db.prepare(`SELECT jenis, program, status, tgl_akhir FROM kedudukan_hukum WHERE arsip_pada IS NULL AND klien_id IN (?, ?||'.0') ORDER BY id DESC`).all(idS, idS),
+    litmas: db.prepare(`SELECT jenis_litmas, status FROM litmas WHERE arsip_pada IS NULL AND klien_id IN (?, ?||'.0') ORDER BY id DESC`).all(idS, idS),
+    pendampingan: db.prepare(`SELECT status FROM pendampingan WHERE arsip_pada IS NULL AND klien_id IN (?, ?||'.0')`).all(idS, idS),
+    jenisProgram: k.jenis_program, hariIni: hariIniLocal() }); // v4.90
   res.json({ ok: true,
     klien_360: klien360,
     klien: { id: k.id, nama: k.nama,
@@ -12096,6 +12110,7 @@ app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
       kategori: k.kategori || null,
       status_label: keaktifanLabelV152(keaktifan),
       program: (ked && ked.program) || k.jenis_program || null,
+      layanan_daftar: layananDaftar490, // v4.90
       wajib_lapor_berikut: keaktifan === 'aktif'
         ? wajibLaporBerikutnya(k.id).tanggal : null,
       tgl_akhir: (ked && ked.tgl_akhir) || k.tgl_akhir || null },
@@ -16378,6 +16393,25 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // (?keaktifan=aktif/belum_aktif/berakhir, di bawah) adalah penggantinya.
   // Param ?status= yang telanjur dikirim diabaikan diam-diam.
   if (req.query.program) { where += ' AND k.jenis_program = ?'; params.push(req.query.program); }
+  // v4.90 — filter Layanan (bukan Program): kelompok layanan
+  // yang sedang berjalan, satu klien tetap satu baris walau
+  // layanannya lebih dari satu.
+  const layanan490 = String(req.query.layanan || '');
+  if (layanan490 === 'litmas_reintegrasi') {
+    where += ` AND (EXISTS (SELECT 1 FROM litmas l490 WHERE l490.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0') AND l490.arsip_pada IS NULL AND l490.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)}))
+      OR EXISTS (SELECT 1 FROM kedudukan_hukum kh490 WHERE ${klienMatchSQL('kh490', 'k')} AND kh490.arsip_pada IS NULL AND kh490.jenis LIKE 'Litmas%' AND kh490.program IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})))`;
+  } else if (layanan490 === 'pendampingan') {
+    where += ` AND (EXISTS (SELECT 1 FROM pendampingan pd490 WHERE pd490.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0') AND pd490.arsip_pada IS NULL AND pd490.status<>'Selesai')
+      OR EXISTS (SELECT 1 FROM kedudukan_hukum kh490 WHERE ${klienMatchSQL('kh490', 'k')} AND kh490.arsip_pada IS NULL AND kh490.program='PENDAMPINGAN' AND kh490.status='Aktif'))`;
+  } else if (layanan490 === 'pembimbingan') {
+    where += ` AND ${klienAktifSQL('k')}`;
+  } else if (layanan490 === 'litmas_sidang') {
+    where += ` AND (EXISTS (SELECT 1 FROM litmas l490 WHERE l490.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0') AND l490.arsip_pada IS NULL AND l490.jenis_litmas IN ('SIDANG','PERADILAN_ANAK','PERADILAN_DEWASA','DIVERSI','DIVERSI_PENGADILAN'))
+      OR EXISTS (SELECT 1 FROM kedudukan_hukum kh490 WHERE ${klienMatchSQL('kh490', 'k')} AND kh490.arsip_pada IS NULL AND kh490.program IN ('SIDANG','PERADILAN_ANAK','PERADILAN_DEWASA','DIVERSI_PENGADILAN')))`;
+  } else if (['pengawasan', 'kerja_sosial', 'after_care', 'latihan_kerja'].includes(layanan490)) {
+    where += ` AND EXISTS (SELECT 1 FROM kedudukan_hukum kh490 WHERE ${klienMatchSQL('kh490', 'k')} AND kh490.arsip_pada IS NULL AND kh490.status='Aktif' AND kh490.program=?)`;
+    params.push(layanan490.toUpperCase());
+  }
   if (req.query.kategori) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); }
   // v1.9 — filter "PK kosong": klien impor yang pk_id-nya masih NULL
   // (nama PK historis dibiarkan kosong per keputusan Fayhsa; di sini
@@ -16479,6 +16513,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // lama) → 'berakhir' seperti fallback lama.
   const tambahKeaktifanPerBaris = (rows) => rows.map(k => {
     let kedAktif = null; let pernah = false; let bebas = false; let gagal = false; let jalur = false;
+    let faktaLayanan490 = { kedudukan: [], litmas: [], pendampingan: [] }; // v4.90
     try {
       // v1.25 — kedAktif hanya bila terdaftar (kedudukan sintesis milik
       // klien Litmas-saja tidak mengaktifkan). REVISI v1.28 — pernah =
@@ -16491,7 +16526,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
       // tunggal + kedudukan PASCA yang lebih baru, sama seperti SQL.
       const semuaKed = db.prepare(`SELECT kh.*, ${tahapTurunanSQL('kh')} AS tahap_turunan, ${episodePembimbinganSahSQL('kh')} AS episode_pembimbingan /* v2.19 sah: ditolak tidak aktif/pernah */ FROM kedudukan_hukum kh WHERE kh.klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0') AND kh.arsip_pada IS NULL ORDER BY kh.id DESC`).all(String(k.id), String(k.id));
       const daftar = semuaKed.filter(x => x.status === 'Aktif'
-        && (!x.tgl_akhir || x.tgl_akhir >= hariIniLocal())
+        && x.tgl_akhir && String(x.tgl_akhir).trim() && x.tgl_akhir >= hariIniLocal() /* v4.90 */
         && !kedudukanTahapAkhirTurunan(x, k, semuaKed));
       // v1.28 — kedAktif = episode pembimbingan (whitelist), bukan PASCA.
       const cocok = daftar.find(x => x.episode_pembimbingan);
@@ -16509,9 +16544,13 @@ app.get('/api/klien', requireAuth, (req, res) => {
       // v1.29 — pendampingan-only = Belum aktif (bukan Litmas saja);
       // bebas murni di atas tetap hanya dari jalur Litmas.
       if (!jalur && adaPendampingan(k)) jalur = true;
+      faktaLayanan490 = { kedudukan: semuaKed,
+        litmas: db.prepare(`SELECT jenis_litmas, status FROM litmas WHERE arsip_pada IS NULL AND klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0') ORDER BY id DESC`).all(String(k.id), String(k.id)),
+        pendampingan: db.prepare(`SELECT status FROM pendampingan WHERE arsip_pada IS NULL AND klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0')`).all(String(k.id), String(k.id)) };
     } catch (e) { gagal = true; }
     const keaktifan = gagal ? 'berakhir' : statusKalender.partisiKeaktifan({ aktif: !!kedAktif, pernahDibimbing: pernah, bebasMurni: bebas, jalurPembimbingan: jalur });
-    return { ...k, keaktifan, keaktifan_label: statusKalender.labelKeaktifanProgram(keaktifan, kedAktif && kedAktif.program), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
+    return { ...k, keaktifan, keaktifan_label: statusKalender.labelKeaktifanProgram(keaktifan, kedAktif && kedAktif.program), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif,
+      layanan_daftar: daftarKlienV490.labelLayananDaftarV490({ keaktifan, ...faktaLayanan490, jenisProgram: k.jenis_program, hariIni: hariIniLocal() }) }; // v4.90
   });
   // v1.43 — tambahKeaktifan massal: hasil sama persis dengan
   // per-baris di atas, tetapi kedudukan/Litmas/pendampingan/
@@ -16557,10 +16596,20 @@ app.get('/api/klien', requireAuth, (req, res) => {
         }
       }
       const pendampinganAda = new Set();
+      const litmasByKlien490 = new Map(); // v4.90 label layanan
+      const pendampinganByKlien490 = new Map();
       for (const potong of potongIds) {
         const e = ejaan(potong);
-        for (const r of db.prepare(`SELECT DISTINCT klien_id FROM pendampingan WHERE arsip_pada IS NULL AND klien_id IN (${e.map(() => '?').join(',')})`).all(...e)) {
-          pendampinganAda.add(idKan(r.klien_id));
+        for (const r of db.prepare(`SELECT klien_id, jenis_litmas, status FROM litmas WHERE arsip_pada IS NULL AND klien_id IN (${e.map(() => '?').join(',')}) ORDER BY id DESC`).all(...e)) {
+          const kunci = idKan(r.klien_id);
+          if (!litmasByKlien490.has(kunci)) litmasByKlien490.set(kunci, []);
+          litmasByKlien490.get(kunci).push(r);
+        }
+        for (const r of db.prepare(`SELECT klien_id, status FROM pendampingan WHERE arsip_pada IS NULL AND klien_id IN (${e.map(() => '?').join(',')})`).all(...e)) {
+          const kunci = idKan(r.klien_id);
+          pendampinganAda.add(kunci);
+          if (!pendampinganByKlien490.has(kunci)) pendampinganByKlien490.set(kunci, []);
+          pendampinganByKlien490.get(kunci).push(r);
         }
       }
       const hariIni = hariIniLocal();
@@ -16570,7 +16619,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
         const semuaKed = kedByKlien.get(kunci) || [];
         const pernah = terdaftar && semuaKed.some(x => x.episode_pembimbingan);
         const daftar = semuaKed.filter(x => x.status === 'Aktif'
-          && (!x.tgl_akhir || x.tgl_akhir >= hariIni)
+          && x.tgl_akhir && String(x.tgl_akhir).trim() && x.tgl_akhir >= hariIni /* v4.90 */
           && !kedudukanTahapAkhirTurunan(x, k, semuaKed));
         const cocok = daftar.find(x => x.episode_pembimbingan);
         let jalur = pernah || litmasJalur.has(kunci);
@@ -16598,7 +16647,12 @@ app.get('/api/klien', requireAuth, (req, res) => {
           kedAktif = { program: cocok.program, tahap_turunan: cocok.tahap_turunan, registrasi_id: reg ? reg.id : null, dasar_hukum_jenis: reg ? reg.dasar_hukum_jenis : null, dasar_hukum_nomor: reg ? reg.dasar_hukum_nomor : null, dasar_hukum_penerbit: reg ? reg.dasar_hukum_penerbit : null, dasar_hukum_tanggal: reg ? reg.dasar_hukum_tanggal : null };
         }
         const keaktifan = statusKalender.partisiKeaktifan({ aktif: !!kedAktif, pernahDibimbing: pernah, bebasMurni: bebas, jalurPembimbingan: jalur });
-        return { ...k, keaktifan, keaktifan_label: statusKalender.labelKeaktifanProgram(keaktifan, kedAktif && kedAktif.program), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
+        return { ...k, keaktifan, keaktifan_label: statusKalender.labelKeaktifanProgram(keaktifan, kedAktif && kedAktif.program), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif,
+          layanan_daftar: daftarKlienV490.labelLayananDaftarV490({ keaktifan,
+            kedudukan: kedByKlien.get(idKan(k.id)) || [],
+            litmas: litmasByKlien490.get(idKan(k.id)) || [],
+            pendampingan: pendampinganByKlien490.get(idKan(k.id)) || [],
+            jenisProgram: k.jenis_program, hariIni }) }; // v4.90
       });
     } catch (e) {
       return tambahKeaktifanPerBaris(rows);
@@ -17532,6 +17586,12 @@ function klienDetail(k, user, opsiDataAnakV440) {
     // Profil 360 klien arsip tetap terbaca penuh.
     keaktifan: klienKeaktifan(k.id),
     keaktifan_label: keaktifanLabelKlienId(k.id),
+    // v4.90 — label layanan sama persis Daftar Klien.
+    layanan_daftar: daftarKlienV490.labelLayananDaftarV490({
+      keaktifan: klienKeaktifan(k.id), kedudukan: kedudukanV122,
+      litmas: litmasV122,
+      pendampingan: db.prepare(`SELECT status FROM pendampingan WHERE arsip_pada IS NULL AND klien_id IN (?, ?||'.0')`).all(idS, idS),
+      jenisProgram: k.jenis_program, hariIni: hariIniLocal() }),
     // v4.28 — Alur Proses Klien hanya penanda aktif/belum:
     // Registrasi -> Program Aktif -> Bimbingan ->
     // Pembimbingan dari keaktifan turunan yang sama.

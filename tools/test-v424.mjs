@@ -16,7 +16,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/docx-preview-v424.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.89'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.90'"));
 const awal = app.indexOf('function checklistTugasHTML(t)');
 const akhir = app.indexOf('// v1.76 — Tugas Saya', awal);
 const seg = app.slice(awal, akhir);

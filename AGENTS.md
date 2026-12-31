@@ -476,6 +476,23 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   jenis dokumen jalur khusus bukti Litmas. Mobile bukti
   wajib lengkap tetap bisa tambah Foto Korban saja.
   Test tools/test-v489.mjs.
+- Daftar Klien rapi (v4.90, Fayhsa 31 Des 2026 11:47
+  WIB): satu klien satu baris, kolom/filter **Layanan**
+  (bukan Program); label layanan satu sumber
+  lib/daftar-klien-v490.js (Daftar + Profil + Mobile):
+  belum aktif = Litmas Reintegrasi PB/CB/CMB/Asimilasi
+  dan/atau Pendampingan, Litmas Sidang Pengadilan/
+  Diversi disebut lengkap, aktif = Pembimbingan
+  PB/CB/CMB/Diversi/Latihan Kerja Anak. Pembimbingan
+  tanpa tanggal berakhir TIDAK Aktif Bimbingan dan
+  tidak tampil di klien berjalan (turunan satu sumber
+  SQL+JS+partisi; pernah dibimbing = Berakhir — Arsip).
+  Belum Aktif/Berakhir: interaksi pembimbingan (jadwal,
+  wajib lapor, catatan, pengakhiran, barcode/pengingat)
+  tidak muncul di Profil dan ditolak server; riwayat
+  tetap terbaca, Litmas/Pendampingan berjalan tetap
+  dikerjakan dari Tugas Saya.
+  Test tools/test-v490.mjs.
 - Download Catatan Hasil Bimbingan + nama fungsi unik
   (v4.72, Fayhsa 30 Des 2026 19:10 WIB): sebab "Klien
   tidak ditemukan" nama fungsi cetakCatatanBimbingan

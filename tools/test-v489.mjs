@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/bukti-dua-tahap-v418.js', 'l
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.89', app.includes("APP_VERSION = 'v4.89'"));
+cek('APP_VERSION v4.90', app.includes("APP_VERSION = 'v4.90'"));
 const { tahapBuktiV418, kekuranganTahapV418 } = require('../lib/bukti-dua-tahap-v418.js');
 const lengkapTanpaKorban = tahapBuktiV418({ fotoKlien: 1, suratKlien: 1, suratPenjamin: 1 });
 cek('tanpa korban tahap selesai, kekurangan kosong (tidak mandatori)',
@@ -45,7 +45,7 @@ cek('web slot + checklist korban tidak wajib',
 cek('mobile chip korban + tetap bisa sesudah bukti wajib lengkap',
   mobile.includes("['Foto Korban', 'Foto korban']")
   && mobile.includes('Foto korban tetap boleh ditambah')
-  && mobile.includes('bukti korban opsional'));
+  && mobile.includes('daftar klien layanan rapi'));
 
 // --- sandbox generik ---
 const tidur = ms => new Promise(r => setTimeout(r, ms));

@@ -3,7 +3,7 @@ let n=0; const ok=(c,m)=>{assert(c,m);n++;console.log('ok',m)};
 const css=fs.readFileSync('public/style.css','utf8');
 const app=fs.readFileSync('public/app.js','utf8');
 const blok=css.slice(css.indexOf('v4.33 — web HP sama bahasa visual desktop'));
-ok(app.includes("APP_VERSION = 'v4.89'"),'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v4.90'"),'APP_VERSION v4.50');
 ok(blok.includes('@media(max-width:900px)')&&blok.includes('.sidebar{background:linear-gradient(180deg,var(--navy),var(--navy-deep))'),'drawer menu HP gradasi sidebar desktop');
 ok(blok.includes('.topbar{background:var(--surface)')&&blok.includes('.topbar h1{font-size:var(--fs-20)'),'topbar HP permukaan + judul desktop');
 ok(blok.includes('.card,.stat,.charts-grid .chart-box')&&blok.includes('border-radius:20px')&&blok.includes('.card{padding:18px 20px}'),'kartu HP radius padding permukaan desktop');
