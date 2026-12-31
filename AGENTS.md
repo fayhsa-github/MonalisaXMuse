@@ -493,6 +493,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Daftar Alur Kasus hilang (v5.24, Fayhsa
+  31 Des 2026 16:15 WIB): tab Monitoring Dashboard tanpa
+  kartu/tabel Daftar Alur Kasus (cari/filter langkah/pager
+  ikut dibuang, kode loadMonitoringList + state MON hilang);
+  isi lain tetap (ringkasan, Alur butuh perhatian, Progress
+  Anev, Beban per PK, Layanan Terpantau). Server /api/alur
+  tetap untuk Profil Klien + Detail Alur; menu Monitoring
+  Progres Litmas tetap. Test tools/test-v524.mjs.
+- Cara membaca peta hilang (v5.23, Fayhsa
+  31 Des 2026 16:16 WIB): tab Peta Sebaran Dashboard
+  tanpa kartu penjelasan "Cara membaca peta"; panel
+  rincian wilayah selebar penuh. Peta, legenda, tabel
+  kecamatan/kelurahan tetap. Test tools/test-v523.mjs.
 - Pipeline + Grafik Monitoring hilang (v5.22, Fayhsa
   31 Des 2026 16:14 WIB): tab Monitoring Dashboard tanpa
   kartu Pipeline Alur Litmas dan tanpa Grafik Monitoring
@@ -4317,3 +4330,5 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - **Paket 2 satu sumber status audit** (v5.13, Fayhsa 31 Des 2026 15:38 WIB "lanjut"): status tugas BARU/DIPROSES/SELESAI satu definisi murni lib/status-sumber-v513.js — tampilan, filter, hitungan, urutan Tugas Saya (status tersimpan disinkronkan ke turunan untuk lingkup daftar sebelum SQL membaca), Mona tugas berikutnya, urutan Mobile sama; predikat Litmas berjalan satu teks SQL untuk Beranda, statistik publik, menu Litmas berjalan=1, Mona beban+daftar (draft selesai menunggu anev/TPP/Srikandi tetap berjalan, gerbang satu Litmas varian lalu-bertugas predikat sama); checkpoint penutup layanan non-Litmas = action penutup v4.68 (Laporan Pendampingan/Pengawasan Selesai/Jam Kerja Sosial Penuh/Masa After Care Berakhir/Evaluasi Akhir) tanggal aktivitas sebenarnya. Test tools/test-v513.mjs.
 - **Tugas Saya profesional premium tiap peran** (v5.20, Fayhsa 31 Des 2026 16:02 WIB): satu pola alur awal sampai akhir `polaAlurTugasV520` untuk semua layanan jangka pendek — Litmas Pelaksanaan→Draft & Anev→Sidang TPP→Srikandi, Pendampingan Pelaksanaan→Laporan→Selesai, Pengawasan Periode→Langkah→Selesai, layanan lain Mulai→Pelaksanaan→Selesai; Pendampingan/Pengawasan/tugas lain mengikuti pola yang sama (chip layanan, pill fase, Berikutnya, strip alur Detail), tanpa pola tampilan sendiri. PK mengerjakan langkah berikutnya di Tugas Saya; pejabat/Admin TU memantau fase sama di Tugas PK tanpa aksi PK; Registrasi dapat mengalihkan; operator tetap tanpa menu PK. Kepala navy-emas + ringkasan Baru/Diproses/Selesai + filter segmented. Test tools/test-v520.mjs.
 - **Pemberitahuan Tugas Saya hilang sesudah dibaca/selesai** (v5.21, Fayhsa 31 Des 2026 16:09 WIB "pemberitahuan di tugas saya itu gak ilang sampe kapan ?"): panel Pemberitahuan di Tugas Saya hanya berisi pemberitahuan belum dibaca yang tindak lanjutnya belum selesai (satu sumber server `notifikasiTampilRowsV521` untuk panel + badge menu, jumlah badge = jumlah baris panel); sudah dibaca langsung hilang (tombol Tandai dibaca per baris + Tandai Semua Dibaca, riwayat tetap tersimpan tidak dihapus), pemberitahuan nomor surat keluar hilang sendiri begitu PDF final Srikandi Litmas itu terunggah walau belum ditandai dibaca, gerbang v4.95 (ditahan sebelum keputusan Sidang TPP) tetap; duplikat persis jenis+judul+isi digabung satu baris berjumlah ×N dan pemberitahuan sama yang belum dibaca tidak ditumpuk lagi saat dibuat. Nomor surat keluar tetap terbaca di tugas/modal Kirim Srikandi sesudah pemberitahuan hilang. Test tools/test-v521.mjs.
+- **Garis lightning peta redup** (v5.25, Fayhsa 31 Des 2026 16:19 WIB): garis putus-putus kuning terang batas wilayah sorotan Peta Sebaran diganti dua lapis di fitur GeoJSON wilayah yang ditunjuk — garis dasar emas redup utuh (#C9A84C opacity 0,38) + segmen kilat lightning pendek (#F2D98C, dash 34/190) mengalir menyusuri batas GeoJSON itu sendiri, pendaran lembut dimmer; garis penghubung tooltip pola sama (dasar redup utuh + kilat pin→tooltip, putus-putus hilang); tepi poligon sorotan ikut redup; reduced-motion kilat hilang dasar statis tetap, cetak tanpa sorotan. Test tools/test-v525.mjs.
+- **Tooltip peta balloon tips mencuat dari area** (v5.26, Fayhsa 31 Des 2026 16:21 WIB): kotak info Peta Sebaran tidak lagi menempel pinggir frame v2.66, melainkan keluar di kanan/kiri titik area yang ditunjuk (kepala pin/kursor poligon/fokus/rotasi, celah 22px; sisi muat dipilih `petaTooltipLetakV526`, berbalik bila tidak muat, layar sempit sisi terluas + kotak di dalam frame) dengan ekor balloon tips menunjuk + sejajar titik itu (`--peta-tt-ekor-y-v526`); masuk bouncing keluar dari ekor (origin ekor, scale 0,3 -> 1,07 -> menetap) lalu mengambang pelan, garis lightning redup v5.25 menyambung titik -> ekor; reduced-motion statis, cetak tanpa tooltip. Test tools/test-v526.mjs.

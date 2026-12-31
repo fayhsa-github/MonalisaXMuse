@@ -2759,7 +2759,7 @@ html[data-tema="gelap"] #appView .table-wrap.tabel-gulir-v264 thead th{box-shado
 .peta-tt-garis-v266{position:absolute;inset:0;width:100%;height:100%;z-index:650;pointer-events:none;opacity:0;transition:opacity .18s ease}
 .peta-tt-garis-v266.tampil{opacity:1}
 .peta-tt-garis-bayang-v266{stroke:rgba(11,31,58,.35);stroke-width:3.5;stroke-linecap:round}
-.peta-tt-garis-utama-v266{stroke:rgba(255,215,94,.85);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:5 4}
+.peta-tt-garis-utama-v266{stroke:rgba(201,168,76,.55);stroke-width:1.6;stroke-linecap:round}
 .peta-tt-garis-titik-v266{fill:#FFD75E;stroke:#0B1F3A;stroke-width:1.5}
 .peta-tt-frame-v266{position:absolute;z-index:660;pointer-events:none;opacity:0;visibility:hidden;background:radial-gradient(120% 90% at 85% 0%,rgba(255,215,94,.34),transparent 55%),linear-gradient(160deg,#1B4076,#0B1F3A 72%);color:#F4EFE0;border:1.5px solid #FFD75E;border-radius:12px;box-shadow:0 18px 40px rgba(4,10,24,.55),0 0 0 1px rgba(11,31,58,.6);font-family:var(--font);white-space:normal}
 .peta-tt-frame-v266.tampil{opacity:1;visibility:visible}
@@ -2794,7 +2794,7 @@ html[data-tema="gelap"] #appView .table-wrap.tabel-gulir-v264 thead th{box-shado
    bouncing kotak tetap. Reduced-motion: garis berbelok statis
    tanpa aliran/draw-in. Cetak tanpa garis. */
 .peta-tt-garis-bayang-v267{fill:none;stroke:rgba(11,31,58,.35);stroke-width:3.5;stroke-linecap:round}
-.peta-tt-garis-utama-v267{fill:none;stroke:rgba(255,215,94,.85);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:5 4}
+.peta-tt-garis-utama-v267{fill:none;stroke:rgba(201,168,76,.55);stroke-width:1.6;stroke-linecap:round}
 .peta-tt-garis-v266.alir .peta-tt-garis-utama-v267{animation:peta-tt-garis-alir-v267 .9s linear infinite}
 @keyframes peta-tt-garis-alir-v267{from{stroke-dashoffset:9}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){
@@ -2820,7 +2820,7 @@ html[data-tema="gelap"] #appView .table-wrap.tabel-gulir-v264 thead th{box-shado
    dulu hilang seketika). Reduced-motion: garis cahaya statis
    tanpa aliran, tanpa transisi. Cetak tanpa sorotan. */
 .leaflet-overlay-pane path.leaflet-interactive{transition:stroke .45s ease,stroke-width .45s ease,fill-opacity .45s ease,filter .45s ease}
-.peta-wilayah-sorot-v268{stroke:#FFD75E;stroke-width:2.4px;fill-opacity:.94;filter:drop-shadow(0 0 4px rgba(255,215,94,.65))}
+.peta-wilayah-sorot-v268{stroke:#C9A84C;stroke-width:2px;fill-opacity:.94;filter:drop-shadow(0 0 3px rgba(201,168,76,.45))}
 .peta-sorot-cahaya-v268{opacity:0;transition:opacity .5s ease;pointer-events:none;filter:drop-shadow(0 0 5px rgba(255,215,94,.95)) drop-shadow(0 0 13px rgba(255,190,40,.55));animation:peta-sorot-alir-v268 1.8s linear infinite}
 .peta-sorot-cahaya-v268.tampil{opacity:1}
 @keyframes peta-sorot-alir-v268{from{stroke-dashoffset:0}to{stroke-dashoffset:-24}}
@@ -2843,6 +2843,66 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
 @media print{
   .peta-sorot-cahaya-v268{display:none!important}
   .peta-wilayah-sorot-v268{filter:none}
+}
+
+/* ---------- v5.25 — Garis lightning peta, warna redup
+   (Fayhsa 31 Des 2026 16:19 WIB: garis putus diganti garis
+   lightning, warna dimmer, aliran mengikuti GeoJSON wilayah
+   yang ditunjuk). Batas wilayah aktif: garis dasar emas redup
+   utuh (.peta-sorot-dasar-v525) + segmen kilat pendek
+   (.peta-sorot-lightning-v525) yang mengalir menyusuri batas
+   GeoJSON wilayah itu sendiri (overlay app.js dua lapis di
+   fitur yang sama), pendaran lembut tidak menyilaukan.
+   Penghubung tooltip pola sama: dasar redup utuh + kilat
+   berjalan pin -> tooltip. Reduced-motion: kilat disembunyikan,
+   garis dasar redup statis tetap terbaca. Cetak tanpa kilat. */
+.peta-sorot-dasar-v525{opacity:0;transition:opacity .5s ease;pointer-events:none}
+.peta-sorot-dasar-v525.tampil{opacity:1}
+.peta-sorot-lightning-v525{opacity:0;transition:opacity .5s ease;pointer-events:none;filter:drop-shadow(0 0 4px rgba(242,217,140,.55)) drop-shadow(0 0 9px rgba(201,168,76,.3));animation:peta-sorot-lightning-v525 2.6s linear infinite}
+.peta-sorot-lightning-v525.tampil{opacity:1}
+@keyframes peta-sorot-lightning-v525{from{stroke-dashoffset:0}to{stroke-dashoffset:-224}}
+html[data-tema="gelap"] .peta-sorot-lightning-v525{filter:drop-shadow(0 0 4px rgba(242,217,140,.7)) drop-shadow(0 0 10px rgba(201,168,76,.4))}
+.peta-tt-garis-lightning-v525{fill:none;stroke:rgba(242,217,140,.8);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:26 150;filter:drop-shadow(0 0 3px rgba(242,217,140,.5))}
+.peta-tt-garis-v266.alir .peta-tt-garis-lightning-v525{animation:peta-tt-lightning-v525 1.8s linear infinite}
+@keyframes peta-tt-lightning-v525{from{stroke-dashoffset:176}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){
+  .peta-sorot-lightning-v525,.peta-tt-garis-lightning-v525{display:none!important}
+  .peta-sorot-dasar-v525{transition:none}
+}
+@media print{
+  .peta-sorot-dasar-v525,.peta-sorot-lightning-v525{display:none!important}
+}
+
+/* ---------- v5.26 — Tooltip peta balloon tips mencuat dari
+   area yang ditunjuk (Fayhsa 31 Des 2026 16:21 WIB: info
+   terlihat mencuat dari area yang ditunjuk, bouncing keluar
+   balloon tips, info di kanan atau kiri). Kotak info kini di
+   kanan/kiri titik area/pin (posisi + sisi dihitung app.js
+   petaTooltipLetakV526), ekor balon (::before belah ketupat
+   sewarna kotak bertepi emas) menunjuk titik itu di sisi kotak
+   yang menghadap area, sejajar titiknya lewat
+   --peta-tt-ekor-y-v526. Masuknya bouncing KELUAR dari ekor:
+   transform-origin di ekor, mulai kecil menyusut ke titik area
+   lalu membesar memantul melewati ukuran akhir dan menetap —
+   terlihat mencuat dari areanya, bukan meluncur dari pinggir
+   frame (animasi margin v2.66/v2.68 ditimpa blok ini).
+   Sesudah menetap tetap mengambang naik-turun pelan +-3px
+   (margin, tidak mengganggu transform bouncing). Garis
+   lightning redup v5.25 menyambung titik -> ekor. Reduced-
+   motion: tanpa bouncing/ambang, kotak + ekor statis. Cetak
+   tanpa tooltip (warisan v2.66). */
+.peta-tt-frame-v266{overflow:visible}
+.peta-tt-frame-v266.sisi-kanan .peta-tt{transform-origin:0 50%}
+.peta-tt-frame-v266.sisi-kiri .peta-tt{transform-origin:100% 50%}
+.peta-tt-frame-v266::before{content:"";position:absolute;top:var(--peta-tt-ekor-y-v526,50%);width:14px;height:14px;background:linear-gradient(135deg,#1B4076,#0B1F3A);pointer-events:none;z-index:-1}
+.peta-tt-frame-v266.sisi-kanan::before{left:-8px;transform:translateY(-50%) rotate(45deg);border-left:1.5px solid #FFD75E;border-bottom:1.5px solid #FFD75E;border-bottom-left-radius:3px}
+.peta-tt-frame-v266.sisi-kiri::before{right:-8px;transform:translateY(-50%) rotate(45deg);border-right:1.5px solid #FFD75E;border-top:1.5px solid #FFD75E;border-top-right-radius:3px}
+.peta-tt-frame-v266.masuk.sisi-kanan{transform-origin:0 var(--peta-tt-ekor-y-v526,50%);animation:peta-tt-balloon-keluar-kanan-v526 .62s cubic-bezier(.2,1.45,.35,1) both,peta-tt-frame-balon-v266 3.4s ease-in-out .62s infinite alternate}
+.peta-tt-frame-v266.masuk.sisi-kiri{transform-origin:100% var(--peta-tt-ekor-y-v526,50%);animation:peta-tt-balloon-keluar-kiri-v526 .62s cubic-bezier(.2,1.45,.35,1) both,peta-tt-frame-balon-v266 3.4s ease-in-out .62s infinite alternate}
+@keyframes peta-tt-balloon-keluar-kanan-v526{0%{opacity:0;transform:translateX(-16px) scale(.3)}55%{opacity:1;transform:translateX(3px) scale(1.07)}78%{transform:translateX(-1px) scale(.98)}100%{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes peta-tt-balloon-keluar-kiri-v526{0%{opacity:0;transform:translateX(16px) scale(.3)}55%{opacity:1;transform:translateX(-3px) scale(1.07)}78%{transform:translateX(1px) scale(.98)}100%{opacity:1;transform:translateX(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){
+  .peta-tt-frame-v266.masuk.sisi-kanan,.peta-tt-frame-v266.masuk.sisi-kiri{animation:none}
 }
 
 /* v2.69 — Asesmen PK (RRI/Kriminogenik/ISPN): form ringan di HP,

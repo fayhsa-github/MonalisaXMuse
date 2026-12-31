@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.22';
+const APP_VERSION = 'v5.26';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -5442,6 +5442,20 @@ function petaSorotKelasV268(kunci, pasang) {
     } catch (e) {}
   });
 }
+// v5.25 — garis putus peta diganti lightning redup (Fayhsa
+// 31 Des 2026 16:19 WIB): batas wilayah yang ditunjuk tidak
+// lagi dash kuning terang, melainkan garis dasar emas redup
+// utuh mengikuti GeoJSON wilayah itu + segmen kilat lightning
+// yang mengalir menyusuri batas GeoJSON yang sama. Garis
+// penghubung tooltip sama polanya (dasar redup + kilat berjalan).
+function petaSorotElemenV525(overlay, cb) {
+  if (!overlay) return;
+  try {
+    const el = overlay.getElement && overlay.getElement();
+    if (el) { cb(el); return; }
+    if (overlay.eachLayer) overlay.eachLayer(l => petaSorotElemenV525(l, cb));
+  } catch (e) {}
+}
 function petaSorotBuangOverlayV268(overlay) {
   try { if (PETA.map && overlay) PETA.map.removeLayer(overlay); } catch (e) {}
 }
@@ -5454,12 +5468,7 @@ function petaSorotSembunyiV268(halus) {
     if (halus && !petaGerakDikurangi()) {
       // Memudar dulu baru dibuang — perpindahan antar-area
       // bertransisi halus, tidak menyentak.
-      try {
-        overlay.eachLayer(l => {
-          const el = l.getElement && l.getElement();
-          if (el && el.classList) el.classList.remove('tampil');
-        });
-      } catch (e) {}
+      petaSorotElemenV525(overlay, el => { if (el.classList) el.classList.remove('tampil'); });
       st.memudar.push(overlay);
       setTimeout(() => {
         st.memudar = st.memudar.filter(o => o !== overlay);
@@ -5482,28 +5491,66 @@ function petaSorotTampilV268(kunci) {
   const reg = PETA.wilayahV268 && PETA.wilayahV268[kunci];
   if (!reg || !reg.fitur || !PETA.map || typeof L === 'undefined') return; // fallback tanpa GeoJSON: tanpa garis cahaya
   try {
-    const overlay = L.geoJSON(reg.fitur, {
+    // v5.25 dua lapis di GeoJSON wilayah yang sama: dasar
+    // redup utuh (batas tetap terbaca) + kilat lightning
+    // segmen pendek yang mengalir menyusuri batasnya.
+    const dasar = L.geoJSON(reg.fitur, {
       interactive: false,
       style: {
-        className: 'peta-sorot-cahaya-v268', color: '#FFE38A', weight: 2.6,
-        opacity: 1, fill: false, dashArray: '14 10', lineCap: 'round',
+        className: 'peta-sorot-dasar-v525', color: '#C9A84C', weight: 2,
+        opacity: 0.38, fill: false, lineCap: 'round', lineJoin: 'round',
       },
     });
+    const kilat = L.geoJSON(reg.fitur, {
+      interactive: false,
+      style: {
+        className: 'peta-sorot-lightning-v525', color: '#F2D98C', weight: 2.4,
+        opacity: 0.78, fill: false, dashArray: '34 190', lineCap: 'round', lineJoin: 'round',
+      },
+    });
+    const overlay = L.layerGroup([dasar, kilat]);
     overlay.addTo(PETA.map);
     st.overlay = overlay;
-    overlay.eachLayer(l => {
-      try {
-        if (l.bringToFront) l.bringToFront();
-        const el = l.getElement && l.getElement();
-        if (el && el.classList) {
-          if (petaGerakDikurangi()) el.classList.add('tampil');
-          else requestAnimationFrame(() => el.classList.add('tampil')); // cahaya menyala berangsur
-        }
-      } catch (e) {}
+    dasar.eachLayer(l => { try { if (l.bringToFront) l.bringToFront(); } catch (e) {} });
+    kilat.eachLayer(l => { try { if (l.bringToFront) l.bringToFront(); } catch (e) {} });
+    petaSorotElemenV525(overlay, el => {
+      if (!el.classList) return;
+      if (petaGerakDikurangi()) el.classList.add('tampil');
+      else requestAnimationFrame(() => el.classList.add('tampil')); // menyala berangsur
     });
   } catch (e) {}
 }
 const PETA_TT_FRAME_V266 = { jarakTepi: 10, kepalaPin: 18 };
+// v5.26 — tooltip balloon tips mencuat dari area yang ditunjuk
+// (Fayhsa 31 Des 2026 16:21 WIB: "info tooltipnya terlihat
+// mencuat dari area yang ditunjuk gitu seperti bouncing keluar
+// balloon tips keluar membuat info di kanan atau kiri").
+// Kotak info tidak lagi menempel pinggir frame (v2.66), melainkan
+// keluar tepat di kanan/kiri titik area/pin yang ditunjuk dengan
+// ekor balon menunjuk titik itu; sisi dipilih yang muat (titik
+// paruh kiri -> info di kanan, paruh kanan -> info di kiri,
+// berbalik bila sisi pilihan tidak muat, layar sempit sisi
+// terluas + kotak dijaga di dalam frame). Animasi bouncing
+// keluar dari ekornya di CSS v5.26 (scale membesar memantul dari
+// titik area), garis lightning redup v5.25 tetap menyambung
+// titik -> ekor. Hover poligon titiknya mengikuti kursor, pin/
+// fokus/rotasi titiknya kepala pin — semua balloon yang sama.
+function petaTooltipLetakV526(kepala, ukuran, kotak) {
+  const tepi = PETA_TT_FRAME_V266.jarakTepi, celah = 22;
+  const w = ukuran.x, h = ukuran.y, lebar = kotak.lebar, tinggi = kotak.tinggi;
+  const muatKanan = kepala.x + celah + lebar <= w - tepi;
+  const muatKiri = kepala.x - celah - lebar >= tepi;
+  let diKanan = kepala.x < w / 2; // info di sisi berlawanan paruh titik
+  if (diKanan && !muatKanan && muatKiri) diKanan = false;
+  else if (!diKanan && !muatKiri && muatKanan) diKanan = true;
+  else if (!muatKanan && !muatKiri) diKanan = (w - kepala.x) >= kepala.x; // sempit: sisi terluas
+  let kiri = diKanan ? kepala.x + celah : kepala.x - celah - lebar;
+  kiri = Math.min(Math.max(tepi, kiri), Math.max(tepi, w - tepi - lebar));
+  const atas = Math.min(Math.max(tepi, kepala.y - tinggi / 2), Math.max(tepi, h - tepi - tinggi));
+  const ekorY = Math.min(Math.max(14, kepala.y - atas), Math.max(14, tinggi - 14));
+  return { diKanan, kiri, atas, ekorY,
+    ujungX: diKanan ? kiri : kiri + lebar, ujungY: atas + ekorY };
+}
 function petaTooltipStateV266() {
   if (!PETA.ttFrame) PETA.ttFrame = { aktif: null, raf: 0, garisTimer: 0, garisToken: 0, tunda: null, pergiTimer: 0 };
   return PETA.ttFrame;
@@ -5520,6 +5567,7 @@ function petaTooltipElemenV266() {
       garis.setAttribute('aria-hidden', 'true');
       garis.innerHTML = '<path class="peta-tt-garis-bayang-v267" fill="none"></path>'
         + '<path class="peta-tt-garis-utama-v267" fill="none"></path>'
+        + '<path class="peta-tt-garis-lightning-v525" fill="none"></path>'
         + '<circle class="peta-tt-garis-titik-v266" r="3.5"></circle>';
       wadah.appendChild(garis);
     }
@@ -5549,16 +5597,16 @@ function petaTooltipPosisiV266() {
       el.kotak.classList.remove('tampil'); el.garis.classList.remove('tampil');
       return;
     }
-    const tepi = PETA_TT_FRAME_V266.jarakTepi;
     const lebar = el.kotak.offsetWidth, tinggi = el.kotak.offsetHeight;
-    const diKanan = kepala.x < w / 2; // sisi frame berlawanan pin
-    const kiri = diKanan ? Math.max(tepi, w - tepi - lebar) : tepi;
-    const atas = Math.min(Math.max(tepi, kepala.y - tinggi / 2), Math.max(tepi, h - tepi - tinggi));
+    // v5.26 balloon di kanan/kiri titik area yang ditunjuk,
+    // ekornya sejajar titik itu (bukan lagi pinggir frame).
+    const letak = petaTooltipLetakV526(kepala, ukuran, { lebar, tinggi });
+    const { diKanan, kiri, atas, ujungX, ujungY } = letak;
     el.kotak.style.left = kiri + 'px';
     el.kotak.style.top = atas + 'px';
+    el.kotak.style.setProperty('--peta-tt-ekor-y-v526', letak.ekorY + 'px');
     el.kotak.classList.toggle('sisi-kanan', diKanan);
     el.kotak.classList.toggle('sisi-kiri', !diKanan);
-    const ujungX = diKanan ? kiri : kiri + lebar, ujungY = atas + tinggi / 2;
     el.garis.setAttribute('viewBox', `0 0 ${w} ${h}`);
     const dKurva = petaGarisKurvaV267(kepala, { x: ujungX, y: ujungY }, diKanan);
     el.garis.querySelectorAll('path').forEach(g => g.setAttribute('d', dKurva));
@@ -5602,7 +5650,7 @@ function petaGarisGambarV267(el) {
       st.garisTimer = 0;
       if (token !== st.garisToken) return; // tooltip baru mengambil alih
       bersihkan();
-      el.garis.classList.add('alir'); // aliran putus-putus pin -> tooltip
+      el.garis.classList.add('alir'); // v5.25 kilat lightning pin -> tooltip di atas garis dasar redup
     }, 980); // v2.68 mengikuti draw-in .95 dtk
   } catch (e) { bersihkan(); el.garis.classList.add('alir'); }
 }
@@ -6062,18 +6110,7 @@ async function renderPeta(v, tertanamDashboard) {
     <p class="hint hidden" id="petaGeoWarn">⚠ Batas wilayah gagal dimuat sehingga marker titik dipakai sebagai cadangan; tabel di bawah tetap menampilkan angka.</p>
     <p class="hint hidden" id="petaLibWarn">⚠ Peta gagal dimuat — tabel di bawah tetap menampilkan angka.</p>
   </div>
-  <div class="grid-2">
-    <div class="card anim-in-2" id="petaPanel"></div>
-    <div class="card anim-in-2"><div class="card-head"><div><h3>Cara membaca peta</h3></div></div>
-      <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
-        <li><b>Pin point</b> di tengah wilayah berisi jumlah klien Aktif Bimbingan — makin besar dan gelap pinnya, makin banyak kliennya. Arahkan kursor (atau ketuk) pin untuk tooltip ringkasan wilayah di pinggir frame peta, bergaris penghubung berbelok halus ke pinnya; wilayah yang disorot dilingkungi <b>garis cahaya emas</b> mengelilingi areanya.</li>
-        <li>Bila peta dibiarkan diam, <b>tooltip wilayah muncul bergantian</b> satu per satu dengan tempo santai; sentuh, geser, atau arahkan kursor untuk menghentikannya.</li>
-        <li><b>Klik kecamatan</b> → peta zoom ke batas kecamatan itu &amp; menampilkan poligon kelurahannya, panel menampilkan rincian + tabel kelurahan.</li>
-        <li><b>Klik kelurahan</b> → zoom ke batas kelurahan itu + rincian per program kelurahan itu.</li>
-        <li><b>Aktif Bimbingan</b> = pembimbingan berjalan dengan dasar SK/penetapan. <b>Berakhir — Arsip</b> = pernah dibimbing lalu berakhir, atau bebas murni (belum pernah pembimbingan, Litmas selesai, masa pidana lewat). <b>Belum Aktif Bimbingan</b> = Litmas reintegrasi, belum pernah pembimbingan. <b>Litmas Saja</b> = Litmas non-reintegrasi. <b>Litmas</b> = jumlah Litmas dari klien wilayah itu (satu klien bisa punya &gt;1 Litmas).</li>
-        <li>Gambar latar peta butuh internet; tanpa internet, peta latar kosong tapi poligon &amp; tabel tetap jalan.</li>
-      </ul></div>
-  </div>
+  <div class="card anim-in-2" id="petaPanel"></div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Jumlah per kecamatan</h3><p class="muted" style="margin:0"></p></div></div>
     <div class="table-wrap"><table><thead><tr><th>Kecamatan</th><th>Total</th><th>Aktif Bimbingan</th><th>Berakhir — Arsip</th><th>Belum Aktif Bimbingan</th><th>Litmas</th><th></th></tr></thead><tbody>
     ${d.kecamatan.map(kc => `<tr><td><b>${esc(kc.nama)}</b></td><td>${kc.total}</td><td>${kc.aktif}</td><td>${kc.berakhir != null ? kc.berakhir : kc.selesai}</td><td>${kc.belum_aktif != null ? kc.belum_aktif : 0}</td><td>${kc.litmas}</td><td><button class="ghost sm" onclick="petaPilihWilayahByKec(${kc.id})">Lihat →</button></td></tr>`).join('')}
@@ -11439,7 +11476,6 @@ function gotoPage(ns, p) {
   else if (ns === 'buku') { BUKU.page = p; loadBukuRegister(); }
   else if (ns === 'perbaikan') { PERB.page = p; loadPerbaikanList(); }
   else if (ns === 'perbaikan-kategori') { PERB_KAT.page = p; loadPerbaikanKategoriList(); }
-  else if (ns === 'mon') { MON.page = p; loadMonitoringList(); }
   else if (ns === 'monlit') { MONLIT.page = p; loadMonitoringLitmas(); }
   else if (ns === 'tugassaya') { TGS.page = p; renderTugasSaya($('#appView')); }
   else if (ns === 'tugaspk') { TUGPK.page = p; loadTugasPKList(); }
@@ -18885,14 +18921,13 @@ function alurTahapBadge(tahap) {
 function alurEventIcon(jenis) {
   return { USULAN: '📥', REGISTRASI: '📋', PENJAMIN: '👤', LAYANAN: '📌', SURAT_TUGAS: '✉️', MULAI_KERJA: '▶️', BUKTI_DOKUMEN: '📎', CATATAN_KEMAJUAN: '📝', LITMAS_DIKIRIM: '📄', ANEV_DITUGASKAN: '🔍', ANEV_HASIL: '✅', ANTRIAN_TPP: '⏳', SIDANG_DIJADWALKAN: '⚖️', SIDANG_HASIL: '⚖️', FINALISASI: '📤', SELESAI: '🎉', DITOLAK: '✖️' }[jenis] || '•';
 }
-let MON = { q: '', tahap: '', page: 1 };
 async function renderMonitoring(v, tertanamDashboard) {
   const mySeq = Number(v.dataset.navSeq || 0); // v1.20.3 — token navigasi dari show().
   let m;
   try { m = await api('/api/monitoring'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat monitoring: ${esc(e.message)}</div>`; return; }
   // v5.22 — Pipeline Alur Litmas + Grafik Monitoring dihapus (Fayhsa 31 Des 2026 16:14 WIB).
+  // v5.24 — Daftar Alur Kasus dihapus (Fayhsa 31 Des 2026 16:15 WIB).
   const perhatian = m.butuhPerhatian || [];
-  MON = { q: '', tahap: '', page: 1 };
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h3>Monitoring</h3><p class="muted" style="margin:0">Layanan bertugas yang berjalan.${ME.peran === 'PK' ? ' Beban kasus Anda sendiri.' : ''}</p></div>
@@ -18926,13 +18961,7 @@ async function renderMonitoring(v, tertanamDashboard) {
     <td class="small">${esc(d.rincian || '-')}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted">Belum ada layanan bertugas yang terpantau. Layanan tampil di sini sesudah PK ditunjuk.</p>'}
   </div>
-  <div class="card anim-in-5"><div class="card-head"><div><h3>Daftar Alur Kasus</h3></div></div>
-    <div class="toolbar">
-      <div class="search"><input id="monQ" placeholder="Cari nama klien / no registrasi…" oninput="MON.q=this.value; debounced('mon', ()=>{MON.page=1; loadMonitoringList();})"></div>
-      <select onchange="MON.tahap=this.value; MON.page=1; loadMonitoringList()"><option value="">Semua langkah</option>${ALUR_TAHAP_LIST.map(t => `<option value="${t}">${ALUR_TAHAP_LABEL_FE[t]}</option>`).join('')}</select>
-    </div>
-    <div id="monList">${skeletonSection('tabel')}</div>
-  </div>`;
+`;
   if (mySeq !== NAV_SEQ) return; // v1.20.3 — basi: jangan buat Chart di kanvas tampilan lain.
   if (bisaRegistrasi() || can(['ADMIN_TU'])) {
     const wadah = document.createElement('div');
@@ -18941,24 +18970,7 @@ async function renderMonitoring(v, tertanamDashboard) {
     v.appendChild(wadah);
     loadPengingatGagal();
   }
-  loadMonitoringList();
   animateCounters(v);
-}
-async function loadMonitoringList() {
-  const el = $('#monList'); if (!el) return;
-  el.innerHTML = skeletonSection('tabel'); // v2.05
-  const qs = new URLSearchParams({ page: String(MON.page), limit: '20', terdaftar: '1', ringkas: '1' }); // v4.65 ringkas
-  if (MON.q) qs.set('q', MON.q);
-  if (MON.tahap) qs.set('tahap', MON.tahap);
-  try {
-    const d = await api('/api/alur?' + qs.toString());
-    const pg = pagedRows(d);
-    MON.page = pg.page;
-    if (!pg.rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada alur yang cocok', 'Coba ubah kata kunci atau reset filter tahap.'); return; }
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Usulan</th><th>Tahap</th><th>PK</th><th>Surat Tugas</th><th>Tenggat Litmas</th></tr></thead><tbody>
-    ${pg.rows.map(a => `<tr class="clickable" onclick="show('alur',${a.id})"><td><b>${esc(a.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(a))}</span></td><td>${esc(a.jenis_usulan || '')}${a.litmas_no ? `<br><span class="muted small">${esc(a.litmas_no)}</span>` : ''}</td><td>${alurTahapBadge(a.tahap_monitoring || a.tahap)}</td><td>${esc(a.pk_nama || '-')}</td><td>${a.surat_tugas ? esc(a.surat_tugas.nomor) : '—'}${a.litmas_id ? `<br>${sprintButtonsHTML(a.litmas_id, a.sprint, true)}` : ''}</td><td>${a.litmas_deadline ? fmtTgl(a.litmas_deadline) + ((a.tahap_monitoring || a.tahap) === 'SELESAI' ? '' : ' ' + urgencyBadge(a.litmas_deadline)) : '—'}</td></tr>`).join('')}
-    </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'mon')}`;
-  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat alur: ${esc(e.message)}</div>`; }
 }
 /* ---------- v3.83 — Monitoring Progres Litmas ---------- */
 // Menu tersendiri (Fayhsa 25 Des 2026 21:40 WIB), tidak
