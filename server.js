@@ -11593,13 +11593,47 @@ function daftarBuktiTugasMobileV364(t, lit) {
 // null supaya aplikasi menawarkan Ambil Nomor Sprint; tautan
 // draft yang belum ada tampil null — tidak pernah dikarang
 // (draft lahir saat PK ditunjuk, sprint lokal cadangan web).
-function sprintMobileV364(lit) {
-  if (!lit) return null;
-  const view = sprintView(lit);
-  if (!view) return null;
-  const nomor = view.nomor && !String(view.nomor).includes('…..')
-    ? view.nomor : null;
-  return { nomor, tautan_draft: view.url || null };
+// v5.27 (Fayhsa 31 Des 2026 16:52 WIB) — Surat Perintah
+// Mobile tidak bisa dilihat lagi sesudah tugas selesai:
+// sprint_rencana hanya untuk tugas berjalan, jadi Detail
+// Tugas kehilangan jalan membuka PDF. Baris Buku Surat
+// Perintah terbit tertaut tugas/Litmas ini selalu dikirim
+// (berjalan maupun selesai) supaya PDF bisa dilihat lagi.
+function sprintTerbitTugasMobileV527(tugasId, litmasId) {
+  try {
+    return db.prepare(`SELECT id, nomor, keperluan_sprint,
+        tanggal_pelaksanaan, tempat, cara
+      FROM buku_surat_perintah
+      WHERE status='TERCATAT'
+        AND (cara IS NULL OR cara<>'NOMOR_SAJA') AND (
+        tugas_id IN (?, ?||'.0')
+        OR (? IS NOT NULL AND litmas_id IN (?, ?||'.0')))
+      ORDER BY id ASC`)
+      .all(sid(tugasId), sid(tugasId),
+        litmasId ? sid(litmasId) : null,
+        litmasId ? sid(litmasId) : null,
+        litmasId ? sid(litmasId) : null)
+      .map(r => ({ id: r.id, nomor: r.nomor,
+        keperluan_sprint: r.keperluan_sprint || null,
+        keperluan_label:
+          suratTugasLitmasV400.LABEL_KEPERLUAN[r.keperluan_sprint]
+          || null,
+        tanggal_pelaksanaan: r.tanggal_pelaksanaan || null,
+        tempat: r.tempat || null, bisa_cetak: true }));
+  } catch (e) { return []; }
+}
+function sprintMobileV364(lit, tugasId) {
+  const terbit = sprintTerbitTugasMobileV527(
+    tugasId, lit ? lit.id : null);
+  const akhir = terbit.length ? terbit[terbit.length - 1] : null;
+  const view = lit ? sprintView(lit) : null;
+  if (!view && !akhir) return null;
+  const nomorView = view && view.nomor
+    && !String(view.nomor).includes('…..') ? view.nomor : null;
+  return { id: akhir ? akhir.id : null,
+    nomor: nomorView || (akhir ? akhir.nomor : null),
+    bisa_cetak: !!akhir,
+    tautan_draft: view ? view.url || null : null };
 }
 function detailTugasMobileV364(user, tugasId) {
   const t = tugasMentahMobileV364(user, tugasId);
@@ -11687,7 +11721,9 @@ function detailTugasMobileV364(user, tugasId) {
     selesai_otomatis: selesaiOtomatisTugasV468(t), // v4.68
     tahap_bukti: lit ? statusPelaksanaanLitmas(lit).tahap_bukti : [], // v4.18
     ...cpMobileV402,
-    sprint: sprintMobileV364(lit),
+    sprint: sprintMobileV364(lit, t.id),
+    sprint_terbit: sprintTerbitTugasMobileV527(
+      t.id, lit ? lit.id : null), // v5.27 lihat lagi sesudah selesai
     anev: anevMobileV364(user, lit),
     finalisasi: finalisasiMobileV364(lit) };
 }
@@ -12301,7 +12337,7 @@ app.post('/api/mobile/v1/tugas/:id/ambil-nomor-sprint',
         daftar_keperluan_sprint: suratTugasLitmasV400
           .keperluanSuratTugasLitmasV400({ deteksi: deteksiMobile })
           .map(k => k.kode) });
-    const sprint = sprintMobileV364(lit);
+    const sprint = sprintMobileV364(lit, t.id);
     const tautanDraft = sprint ? sprint.tautan_draft : null;
     catatAuditV187({ user: req.user, aksi: 'Ambil Nomor Sprint Mobile',
       modul: 'Mobile', entitasId: t.id, entitasLabel: t.jenis_tugas,
@@ -12311,6 +12347,7 @@ app.post('/api/mobile/v1/tugas/:id/ambil-nomor-sprint',
         + ' (perihal tidak dicatat)',
       req, statusHttp: 200 });
     res.json({ ok: true, nomor: hasil.catatan.nomor,
+      surat: suratPerintahMobileV364(hasil.catatan), // v5.27
       tautan_draft: tautanDraft, sudah_ada: hasil.sudahAda,
       ...(tautanDraft ? {} : { pesan_draft: 'Nomor sudah tercatat di Buku Surat Perintah, tetapi tautan draft Google Docs belum tersedia — draft dibuat saat PK ditunjuk; bila belum ada, konsep Surat Perintah dibuka dari Tugas Saya di Monalisa web.' }) });
   });
@@ -12483,8 +12520,23 @@ app.get('/api/mobile/v1/surat-perintah/:id/cetak',
     // hanya nomor atas nama PK penanya sendiri.
     const r = db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?')
       .get(sid(req.params.id));
-    if (!r || (String(r.pic_id) !== String(req.user.id)
-      && String(r.pic_id) !== String(req.user.id) + '.0')) {
+    // v5.27 — yang boleh melihat: pic sendiri, atau PK pemilik
+    // tugas tertaut surat ini (tugas_id / Litmas tugasnya),
+    // walau nomor diambilkan operator. PK lain tetap 404.
+    const milikSendiri = r && (String(r.pic_id) === String(req.user.id)
+      || String(r.pic_id) === String(req.user.id) + '.0');
+    const tugasSaya = r && !milikSendiri ? db.prepare(
+      `SELECT 1 AS ada FROM tugas_pk
+       WHERE pk_id IN (?, ?||'.0') AND (
+         id IN (?, ?||'.0')
+         OR (? IS NOT NULL AND litmas_id IN (?, ?||'.0')))
+       LIMIT 1`).get(sid(req.user.id), sid(req.user.id),
+        r.tugas_id ? sid(r.tugas_id) : null,
+        r.tugas_id ? sid(r.tugas_id) : null,
+        r.litmas_id ? sid(r.litmas_id) : null,
+        r.litmas_id ? sid(r.litmas_id) : null,
+        r.litmas_id ? sid(r.litmas_id) : null) : null;
+    if (!r || (!milikSendiri && !tugasSaya)) {
       return res.status(404).json({ error: 'Surat Perintah tidak ditemukan' });
     }
     if (r.status === 'BATAL') {

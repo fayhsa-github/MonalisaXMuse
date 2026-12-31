@@ -493,6 +493,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Surat Perintah Mobile bisa dilihat lagi (v5.27, Fayhsa
+  31 Des 2026 16:52 WIB): Surat Perintah terbit selalu bisa
+  dilihat lagi dari Detail Tugas Mobile, termasuk sesudah
+  tugas selesai — server mengirim sprint_terbit (baris Buku
+  Surat Perintah TERCATAT bukan NOMOR_SAJA tertaut tugas/
+  Litmas) + sprint ber-id/bisa_cetak di detail tugas mobile,
+  kartu Surat Perintah menampilkan tiap nomor terbit +
+  keperluan + tombol Lihat Surat Perintah (unduh + preview
+  PDF) tanpa lipatan Perencanaan; Ambil Nomor hanya bila
+  belum ada terbit. Cetak PDF mobile boleh pic sendiri atau
+  PK pemilik tugas tertaut surat itu (walau diambilkan
+  operator); PK lain 404, BATAL/NOMOR_SAJA tetap ditolak.
+  Tiket sukses ambil nomor membaca data.surat.
+  Test tools/test-v527.mjs.
 - Daftar Alur Kasus hilang (v5.24, Fayhsa
   31 Des 2026 16:15 WIB): tab Monitoring Dashboard tanpa
   kartu/tabel Daftar Alur Kasus (cari/filter langkah/pager
