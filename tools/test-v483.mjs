@@ -24,7 +24,7 @@ const index = readFileSync('public/index.html', 'utf8');
 try { execFileSync('node', ['--check', 'server.js'],
   { stdio: 'pipe' }); cek('node --check server.js', true); }
 catch { cek('node --check server.js', false); }
-cek('APP_VERSION v4.84', app.includes("APP_VERSION = 'v5.00'"));
+cek('APP_VERSION v4.84', app.includes("APP_VERSION = 'v5.01'"));
 cek('Profil Saya tombol Aktifkan Notifikasi izin sesudah klik',
   app.includes('Notifikasi HP')
   && app.includes('Aktifkan Notifikasi')
