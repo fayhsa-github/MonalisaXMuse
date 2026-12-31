@@ -124,7 +124,7 @@ ok(!/<script|href=|onclick=/i.test(html), 'tanpa skrip/tautan aktif');
 
 const app = fs.readFileSync('public/app.js', 'utf8');
 const css = fs.readFileSync('public/style.css', 'utf8');
-ok(app.includes("APP_VERSION = 'v5.09'"), 'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v5.10'"), 'APP_VERSION v4.50');
 ok(app.includes('docx-toolbar-v434') && app.includes("zoomDocxV434('pas')")
   && app.includes("zoomDocxV434(\\'+\\')") && app.includes("zoomDocxV434(\\'-\\')"),
   'toolbar zoom pas lebar/perbesar/perkecil');

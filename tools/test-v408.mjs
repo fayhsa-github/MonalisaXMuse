@@ -5,7 +5,7 @@ const css = readFileSync('public/style.css', 'utf8');
 let lulus = 0, gagal = 0;
 const cek = (nama, ok) => { ok ? lulus++ : gagal++;
   console.log((ok ? '✓ ' : '✗ ') + nama); };
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.09'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.10'"));
 cek('satu tombol Aksi kipas', app.includes('fan-tombol-v408')
   && app.includes('toggleFanAksiV408'));
 cek('lima aksi Fayhsa', app.includes("'Surat Perintah KONSEP'")
