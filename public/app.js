@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.95';
+const APP_VERSION = 'v4.96';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -672,6 +672,15 @@ function toastGagalSimpan(galat) {
     : ((galat && galat.message) || 'Terjadi kesalahan — coba lagi.');
   toast(alasan, 'err', { simpan: true });
 }
+// v4.96 — kegagalan membuka modal/aksi async tidak boleh
+// diam saja (tombol terasa tidak bereaksi): tampilkan kabar
+// jujur ke pengguna, detail teknis hanya di konsol.
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('unhandledrejection', (e) => {
+    try { console.error(e && e.reason); } catch (_) {}
+    try { toast('Tindakan belum berhasil dibuka. Coba lagi, atau muat ulang halaman.', 'err'); } catch (_) {}
+  });
+}
 /* v4.84 — salin jadi centang (Magic UI native, video Salah
    Prompt): tombol salin nomor surat/barcode berubah centang
    sesaat sesudah tersalin, lalu kembali. Clipboard API dengan
@@ -807,6 +816,11 @@ function suksesLembarAksiV396(opsi) {
   }));
 }
 function openModal(title, bodyHTML, footHTML = '', opsiModal) {
+  // v4.96 — modal selalu di atas kipas aksi: kipas ditutup
+  // dulu supaya modal Unggah Bukti / Surat Perintah dari
+  // kipas Tugas Saya benar-benar tampil (Fayhsa 31 Des 2026
+  // 12:55 WIB), tidak tertutup lapisan kipas.
+  if (typeof tutupFanAksiV408 === 'function') tutupFanAksiV408(false);
   if (typeof bersihkanPreviewFile === 'function') bersihkanPreviewFile(); // v1.84 modal baru menggantikan preview
   // v3.02 — modal form asesmen (manual + terdaftar, satu kelas
   // .asesmen-form) dilebarkan di desktop atas kata Fayhsa
@@ -1119,6 +1133,12 @@ async function unduhPdfPreviewFileV272(url, nama) {
 async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
   opsi = opsi || {};
   if (!url) return;
+  // v4.96 — pratinjau dari kipas (Lihat Surat Perintah):
+  // penangkap klik pratinjau menghentikan propagasi sehingga
+  // penutup kipas di tombol tidak jalan; tutup kipas di sini
+  // supaya modal pratinjau tampil di atas, bukan di belakang
+  // lapisan kipas.
+  if (typeof tutupFanAksiV408 === 'function') tutupFanAksiV408(false);
   const root = $('#modalRoot'), body = $('#modalBody'), foot = $('#modalFoot');
   let sebelum = null;
   if (PREVIEW_FILE) {

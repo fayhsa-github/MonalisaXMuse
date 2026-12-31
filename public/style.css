@@ -1166,7 +1166,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 }
 
 /* ---------- Modal & toast ---------- */
-.modal-root{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px}
+.modal-root{position:fixed;inset:0;z-index:130;/* v4.96 di atas kipas aksi (120) */display:flex;align-items:flex-start;justify-content:center;padding:40px 16px}
 .modal-backdrop{position:absolute;inset:0;background:rgba(8,20,38,.55);backdrop-filter:blur(2px);animation:fadeIn .2s both}
 .modal{position:relative;background:#fff;border-radius:12px;box-shadow:var(--shadow-lg);width:100%;max-width:560px;max-height:calc(100vh - 80px);overflow-y:auto;animation:popIn .25s cubic-bezier(.2,.7,.3,1) both}
 .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 22px 0}

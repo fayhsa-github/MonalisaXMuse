@@ -493,6 +493,14 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Modal dari kipas aksi tampil di atas kipas (v4.96,
+  Fayhsa 31 Des 2026 12:55 WIB): openModal +
+  bukaPreviewFile menutup kipas aksi dulu, modal-root
+  z-index di atas lapisan kipas; penangkap klik
+  pratinjau menghentikan propagasi sehingga penutup
+  kipas di tombol tidak jalan. Kegagalan async
+  membuka modal berkabar toast, tidak diam.
+  Test tools/test-v496.mjs.
 - Komentar kode jangan ditulis di dalam template HTML
   (v4.94, Fayhsa 31 Des 2026 12:34 WIB): teksnya jadi isi
   halaman dan tampil berulang per baris tabel. Komentar
