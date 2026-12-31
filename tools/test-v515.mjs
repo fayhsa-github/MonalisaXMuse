@@ -16,7 +16,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.15', app.includes("APP_VERSION = 'v5.20'"));
+cek('APP_VERSION v5.15', app.includes("APP_VERSION = 'v5.21'"));
 
 const awal = app.indexOf('function tugasSelesaiDetailLangsungV519(t) {');
 const akhir = app.indexOf('\nfunction renderTugasSayaTable()', awal);

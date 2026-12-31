@@ -12,7 +12,7 @@ const app = readFileSync('public/app.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.14', app.includes("APP_VERSION = 'v5.20'"));
+cek('APP_VERSION v5.14', app.includes("APP_VERSION = 'v5.21'"));
 cek('tidak ada item info nomor surat keluar di kipas',
   !app.includes("'Nomor surat keluar ' + ps.nomor_surat_keluar"));
 cek('nomor tetap tampil di modal Kirim Srikandi',
